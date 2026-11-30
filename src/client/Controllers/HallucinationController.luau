@@ -60,11 +60,31 @@ local function figure(at: Vector3, facing: Vector3, scale: number?): Model
 		local p = part(name, size * s, base * CFrame.new(offset * s), dark, Enum.Material.Fabric)
 		p.Parent = m
 	end
-	add("Legs", Vector3.new(1.6, 3, 0.8), Vector3.new(0, 1.5, 0))
-	add("Torso", Vector3.new(2, 2.8, 1), Vector3.new(0, 4.4, 0))
-	add("Head", Vector3.new(1.2, 1.4, 1.2), Vector3.new(0, 6.5, 0))
+	-- Too tall, too thin, arms hanging past the knees, head tipped to one side.
+	add("LegL", Vector3.new(0.55, 4, 0.55), Vector3.new(-0.42, 2, 0))
+	add("LegR", Vector3.new(0.55, 4, 0.55), Vector3.new(0.42, 2, 0))
+	add("Coat", Vector3.new(1.8, 3.4, 0.85), Vector3.new(0, 5.1, 0))
+	add("Shoulders", Vector3.new(2.2, 0.55, 0.85), Vector3.new(0, 6.6, 0))
 	for _, side in { -1, 1 } do
-		add("Arm", Vector3.new(0.6, 3.2, 0.6), Vector3.new(side * 1.35, 4.1, 0))
+		add("Arm", Vector3.new(0.42, 4.4, 0.42), Vector3.new(side * 1.1, 4.3, 0.05))
+		add("Hand", Vector3.new(0.32, 1.2, 0.22), Vector3.new(side * 1.2, 1.6, 0.05))
+	end
+	add("Neck", Vector3.new(0.38, 0.7, 0.38), Vector3.new(0, 7.15, 0))
+	local tilt = CFrame.Angles(0, 0, math.rad((math.random() - 0.5) * 34))
+	local neck = base * CFrame.new(0, 7.5 * s, 0) * tilt
+	local head =
+		part("Head", Vector3.new(0.95, 1.3, 0.95) * s, neck * CFrame.new(0, 0.65 * s, 0), dark, Enum.Material.Fabric)
+	head.Parent = m
+	for _, side in { -0.21, 0.21 } do
+		local eye = part(
+			"Eye",
+			Vector3.new(0.11, 0.07, 0.05) * s,
+			neck * CFrame.new(side * s, 0.8 * s, -0.48 * s),
+			Color3.fromRGB(235, 225, 200),
+			Enum.Material.Neon
+		)
+		eye.Transparency = 0.35
+		eye.Parent = m
 	end
 	return m
 end

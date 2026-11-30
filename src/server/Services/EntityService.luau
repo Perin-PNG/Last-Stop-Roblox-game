@@ -1127,6 +1127,10 @@ function EntityService:Start()
 					think(e)
 				end
 				step(e, dt)
+				-- For the client's animation (a lurch when it chases, stillness when frozen).
+				if doThink and e.model:GetAttribute("State") ~= e.state then
+					e.model:SetAttribute("State", e.state)
+				end
 			end
 		end
 	end)
