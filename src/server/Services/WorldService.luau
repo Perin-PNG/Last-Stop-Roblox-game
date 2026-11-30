@@ -54,6 +54,7 @@ end
 
 local function setupLighting()
 	Lighting.ClockTime = 1.9
+	Lighting.GeographicLatitude = 41
 	Lighting.Brightness = 0.6
 	Lighting.Ambient = Color3.fromRGB(18, 20, 28)
 	Lighting.OutdoorAmbient = Color3.fromRGB(28, 32, 44)
@@ -86,7 +87,7 @@ local function setupLighting()
 	grade.Contrast = 0.12
 	grade.TintColor = Color3.fromRGB(235, 240, 255)
 
-	-- A soft bloom so neon tubes, lamps and signs glow in the fog, and a starless night sky.
+	-- A soft bloom so neon tubes, lamps and signs glow in the fog, and a hazy moon and stars.
 	if not Lighting:FindFirstChild("Glow") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "Glow"
@@ -98,9 +99,10 @@ local function setupLighting()
 	if not Lighting:FindFirstChildOfClass("Sky") then
 		local sky = Instance.new("Sky")
 		sky.Name = "NightSky"
-		sky.StarCount = 400
-		sky.CelestialBodiesShown = false
-		sky.MoonAngularSize = 0
+		sky.StarCount = 1400
+		sky.CelestialBodiesShown = true
+		sky.MoonAngularSize = 9
+		sky.SunAngularSize = 14
 		sky.Parent = Lighting
 	end
 	Lighting.EnvironmentDiffuseScale = 0.25
