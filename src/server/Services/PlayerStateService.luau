@@ -289,6 +289,18 @@ local function leaveBay(player: Player)
 	end
 end
 
+-- Is this player's root over the bay (crawling or dropped onto it)?
+local function onBay(player: Player): boolean
+	local refs = Bus.refs
+	local at: CFrame? = if refs then Bus.riderCFrame(player) else nil
+	if not refs or not at then
+		return false
+	end
+	local bay: BasePart = refs.recoveryBay
+	local rel = bay.CFrame:PointToObjectSpace(at.Position)
+	return math.abs(rel.X) < bay.Size.X / 2 + 0.8 and math.abs(rel.Z) < bay.Size.Z / 2 + 0.8 and math.abs(rel.Y) < 5
+end
+
 -- Lay a Downed player in the bay (by a carrier, or crawling in themselves).
 function PlayerStateService.layInBay(downed: Player): boolean
 	local refs = Bus.refs
@@ -307,16 +319,16 @@ function PlayerStateService.layInBay(downed: Player): boolean
 	if not root or not humanoid then
 		return false
 	end
+	-- Lie them on the bay. No weld: in Physics mode each client moves its own copy of the
+	-- bus and its own character with it, so the client is told where to lie (placeCharacter)
+	-- and the bus carries them from there.
 	humanoid.PlatformStand = true
 	local bay: BasePart = refs.recoveryBay
-	root.CFrame = bay.CFrame * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.rad(90))
-	local weld = Instance.new("Weld")
-	weld.Name = "BayWeld"
-	weld.Part0 = bay
-	weld.Part1 = root
-	weld.C0 = CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.rad(90))
-	weld.Parent = bay
-	i.bayWeld = weld
+	Bus.placeCharacter(
+		downed.Character :: Model,
+		bay.CFrame * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(90))
+	)
+	i.bayWeld = nil
 	i.inBay = true
 	i.recoverLeft = Config.Tuning.Bus.RecoveryBaySeconds
 	downed:SetAttribute("Recovering", now() + i.recoverLeft)
@@ -633,6 +645,9 @@ local function tick(dt: number)
 				if i.recoverLeft <= 0 then
 					PlayerStateService.revive(player)
 				end
+			elseif Bus.refs and Bus.isAboard(player) and onBay(player) then
+				-- Crawled onto the bay: lie down and start recovering.
+				PlayerStateService.layInBay(player)
 			elseif Bus.refs and Bus.isAboard(player) then
 				-- Bleed-out pauses on the bus.
 				setTime(player, "BleedDeadline", t + i.bleedLeft)

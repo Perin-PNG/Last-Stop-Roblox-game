@@ -6,8 +6,8 @@
 --
 -- Fuel pours show a stream from your hand into the cap while you hold.
 --
--- Also hides every prompt while this player is Down or Static (the server ignores their
--- triggers anyway), so the screen doesn't offer things they can't do.
+-- Also hides every prompt while this player is Static, and every prompt but the Recovery
+-- bay's while they're Down (the server ignores the rest anyway).
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -334,15 +334,50 @@ local function show(prompt: ProximityPrompt, input: Enum.ProximityPromptInputTyp
 	)
 end
 
+-- While you're Down, the only prompt you can use yourself is the Recovery bay's; the rest
+-- are switched off here (locally) and back on when you get up.
+local downed = false
+local switchedOff: { [ProximityPrompt]: boolean } = {}
+local DOWNED_OK = { BayPrompt = true }
+
+local function applyDowned(prompt: ProximityPrompt)
+	if downed and not DOWNED_OK[prompt.Name] and prompt.Enabled then
+		prompt.Enabled = false
+		switchedOff[prompt] = true
+	end
+end
+
+local function setDowned(on: boolean)
+	downed = on
+	if on then
+		for _, d in workspace:GetDescendants() do
+			if d:IsA("ProximityPrompt") then
+				applyDowned(d)
+			end
+		end
+	else
+		for prompt in switchedOff do
+			if prompt.Parent then
+				prompt.Enabled = true
+			end
+		end
+		table.clear(switchedOff)
+	end
+end
+
 local function styleCustom(inst: Instance)
 	if inst:IsA("ProximityPrompt") then
 		inst.Style = Enum.ProximityPromptStyle.Custom
+		applyDowned(inst)
 	end
 end
 
 function PromptController:Start()
 	State.watchMine("State", function(state: any)
-		ProximityPromptService.Enabled = state ~= "Downed" and state ~= "Static"
+		ProximityPromptService.Enabled = state ~= "Static"
+		if (state == "Downed") ~= downed then
+			setDowned(state == "Downed")
+		end
 	end)
 	-- Our style for every prompt in the world.
 	workspace.DescendantAdded:Connect(styleCustom)

@@ -406,7 +406,8 @@ local function stepTexts()
 		if recovering then
 			downLabel.Text = "Recovering in the bay  " .. Gui.clock(recovering - t)
 		elseif State.mine("BleedPaused") == true then
-			downLabel.Text = "You're Down, but safe on the bus.\nLie in the recovery bay at the back to get up."
+			downLabel.Text =
+				"You're Down, but safe on the bus.\nCrawl onto the blue recovery bay by the middle door to get up."
 		elseif bleed then
 			downLabel.Text = "You're Down  " .. Gui.clock(bleed - t) .. "\nA teammate can carry you to the bus."
 		end
