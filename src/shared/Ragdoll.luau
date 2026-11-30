@@ -17,6 +17,14 @@ local function isRootJoint(motor: Motor6D): boolean
 end
 
 function Ragdoll.set(character: Model, on: boolean)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if on and humanoid then
+		-- Before any joint goes slack, so the humanoid never counts itself dead.
+		if humanoid:GetAttribute("RagdollNeck") == nil then
+			humanoid:SetAttribute("RagdollNeck", humanoid.RequiresNeck)
+		end
+		humanoid.RequiresNeck = false
+	end
 	for _, d in character:GetDescendants() do
 		if not d:IsA("Motor6D") or isRootJoint(d) then
 			continue
@@ -67,6 +75,11 @@ function Ragdoll.set(character: Model, on: boolean)
 			end
 			motor.Enabled = true
 		end
+	end
+	if humanoid and not on then
+		local was = humanoid:GetAttribute("RagdollNeck")
+		humanoid.RequiresNeck = if typeof(was) == "boolean" then was else true
+		humanoid:SetAttribute("RagdollNeck", nil)
 	end
 	character:SetAttribute("Ragdoll", if on then true else nil)
 end

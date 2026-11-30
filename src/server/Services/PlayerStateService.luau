@@ -416,7 +416,13 @@ function PlayerStateService.lose(player: Player, reason: string)
 		World.setGhost(character, true)
 		for _, d in character:GetDescendants() do
 			if d:IsA("BasePart") or d:IsA("Decal") then
-				(d :: any).Transparency = 1
+				-- Remember how it looked, so restore() doesn't reveal parts meant to be
+				-- invisible (an item's hidden core, a cosmetic's handle).
+				local part = d :: any
+				if d:GetAttribute("StaticWas") == nil then
+					d:SetAttribute("StaticWas", part.Transparency)
+				end
+				part.Transparency = 1
 			end
 		end
 	end
@@ -505,7 +511,10 @@ function PlayerStateService.restore(player: Player)
 		World.setGhost(character, false)
 		for _, d in character:GetDescendants() do
 			if (d:IsA("BasePart") and d.Name ~= "HumanoidRootPart") or d:IsA("Decal") then
-				(d :: any).Transparency = 0
+				local was = d:GetAttribute("StaticWas")
+				local part = d :: any
+				part.Transparency = if typeof(was) == "number" then was else 0
+				d:SetAttribute("StaticWas", nil)
 			end
 		end
 	end
