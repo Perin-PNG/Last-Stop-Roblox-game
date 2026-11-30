@@ -57,11 +57,13 @@ do
 	end)
 end
 
-pcall(roblox.implementProperty, "BasePart", "Position", function(self)
-	return self.CFrame.Position
-end, function(self, v)
-	self.CFrame = CFrame.new(v) * self.CFrame.Rotation
-end)
+for _, class in { "BasePart", "Part", "WedgePart", "CornerWedgePart", "Seat", "VehicleSeat", "TrussPart", "SpawnLocation" } do
+	pcall(roblox.implementProperty, class, "Position", function(self)
+		return self.CFrame.Position
+	end, function(self, v)
+		self.CFrame = CFrame.new(v) * self.CFrame.Rotation
+	end)
+end
 
 roblox.implementMethod("Instance", "WaitForChild", function(self, name)
 	local child = self:FindFirstChild(name)
@@ -312,6 +314,20 @@ local function makeEnv(scriptInst)
 			end,
 		},
 		task = task,
+		-- Lune can't read BasePart.Position (no default), so sources are rewritten to call these.
+		__pos = function(x)
+			if typeof(x) == "Instance" and x:IsA("BasePart") then
+				return x.CFrame.Position
+			end
+			return x.Position
+		end,
+		__setpos = function(x, v)
+			if typeof(x) == "Instance" and x:IsA("BasePart") then
+				x.CFrame = CFrame.new(v) * x.CFrame.Rotation
+			else
+				x.Position = v
+			end
+		end,
 		require = function(target)
 			if type(target) == "string" then
 				return require(target)
@@ -338,6 +354,10 @@ function requireModule(inst)
 	local path = sourceOf[inst]
 	assert(path, "not a module: " .. inst:GetFullName())
 	local source = fs.readFile(path)
+	source = source:gsub("([%w_][%w_%.]*)%.Position%s*=%s*([^=\n][^\n]*)", "__setpos(%1, %2)")
+	source = source:gsub("([%w_][%w_%.]*)%.Position([^%w_])", function(obj, after)
+		return "__pos(" .. obj .. ")" .. after
+	end)
 	local chunk = luau.load(source, { debugName = path, environment = makeEnv(inst) })
 	local result = chunk()
 	cache[inst] = result
