@@ -940,6 +940,236 @@ function StopKit.building(
 		trimColor,
 		Enum.Material.Metal
 	)
+	-- Windows down the sides and along the back: framed dark glass with a sill and a
+	-- brick head. Now and then one is lit from inside, dimly.
+	local seed = 0
+	for i = 1, #name do
+		seed = (seed * 31 + string.byte(name, i)) % 9973
+	end
+	local glassColor = Color3.fromRGB(16, 20, 26)
+	local headColor = color:Lerp(Color3.new(0, 0, 0), 0.22)
+	local sillColor = Color3.fromRGB(150, 146, 138)
+	local function window(pos: Vector3, normal: Vector3, w: number, h: number, lit: boolean)
+		local face = CFrame.lookAt(pos, pos + normal)
+		local glass =
+			d("WindowGlass", Vector3.new(w, h, 0.1), face * CFrame.new(0, 0, 0.02), glassColor, Enum.Material.Glass)
+		glass.Reflectance = 0.25
+		glass.Transparency = 0.1
+		if lit then
+			local glow = d(
+				"WindowGlow",
+				Vector3.new(w - 0.3, h - 0.3, 0.05),
+				face * CFrame.new(0, 0, 0.1),
+				Color3.fromRGB(255, 196, 120),
+				Enum.Material.Neon
+			)
+			glow.Transparency = 0.55
+		end
+		for _, sgn in { -1, 1 } do
+			d(
+				"WindowFrame",
+				Vector3.new(0.22, h + 0.2, 0.28),
+				face * CFrame.new(sgn * (w / 2 + 0.05), 0, -0.08),
+				trimColor,
+				Enum.Material.Metal
+			)
+			d(
+				"WindowFrame",
+				Vector3.new(w + 0.3, 0.22, 0.28),
+				face * CFrame.new(0, sgn * (h / 2 + 0.05), -0.08),
+				trimColor,
+				Enum.Material.Metal
+			)
+		end
+		d("WindowMullion", Vector3.new(0.14, h, 0.2), face * CFrame.new(0, 0, -0.06), trimColor, Enum.Material.Metal)
+		d(
+			"WindowTransom",
+			Vector3.new(w, 0.14, 0.2),
+			face * CFrame.new(0, h * 0.18, -0.06),
+			trimColor,
+			Enum.Material.Metal
+		)
+		d(
+			"WindowSill",
+			Vector3.new(w + 0.7, 0.22, 0.5),
+			face * CFrame.new(0, -h / 2 - 0.2, -0.22),
+			sillColor,
+			Enum.Material.Concrete
+		)
+		d("WindowHead", Vector3.new(w + 0.9, 0.5, 0.22), face * CFrame.new(0, h / 2 + 0.38, -0.1), headColor, mat)
+	end
+	local floors = if size.Y >= 18 then math.floor((size.Y - 2) / 7.5) else 1
+	if size.Y >= 9 then
+		local winW, winH = 3.4, 3.2
+		for f = 1, floors do
+			local sillY = base + 3.6 + (f - 1) * 7.5
+			local midY = sillY + winH / 2
+			-- Sides run along X.
+			local countX = math.max(0, math.floor((size.X - 8) / 8))
+			for _, sgn in { -1, 1 } do
+				for k = 1, countX do
+					local x = centre.X - hx + 4 + (k - 0.5) * ((size.X - 8) / countX)
+					local lit = (seed + k * 7 + f * 13 + (if sgn > 0 then 5 else 0)) % 9 == 0
+					window(Vector3.new(x, midY, centre.Z + sgn * (hz + 0.06)), Vector3.new(0, 0, sgn), winW, winH, lit)
+				end
+			end
+			-- The back runs along Z.
+			local countZ = math.max(0, math.floor((size.Z - 8) / 9))
+			for k = 1, countZ do
+				local z = centre.Z - hz + 4 + (k - 0.5) * ((size.Z - 8) / countZ)
+				local lit = (seed + k * 11 + f * 3) % 7 == 0
+				window(Vector3.new(centre.X + hx + 0.06, midY, z), Vector3.new(1, 0, 0), winW, winH, lit)
+			end
+		end
+	end
+	-- A string course at door-head height, and dark rain streaks under the coping.
+	if size.Y > doorTop + 2 then
+		local courseY = base + doorTop + 0.9
+		local courseColor = color:Lerp(Color3.new(1, 1, 1), 0.12)
+		d(
+			"Course",
+			Vector3.new(0.3, 0.32, size.Z + 0.6),
+			CFrame.new(centre.X + hx + 0.15, courseY, centre.Z),
+			courseColor,
+			Enum.Material.Concrete
+		)
+		for _, sgn in { -1, 1 } do
+			d(
+				"Course",
+				Vector3.new(size.X + 0.6, 0.32, 0.3),
+				CFrame.new(centre.X, courseY, centre.Z + sgn * (hz + 0.15)),
+				courseColor,
+				Enum.Material.Concrete
+			)
+		end
+		if left > 0.1 then
+			d(
+				"Course",
+				Vector3.new(0.3, 0.32, left),
+				CFrame.new(outX - 0.15, courseY, centre.Z - hz + left / 2),
+				courseColor,
+				Enum.Material.Concrete
+			)
+		end
+		if right > 0.1 then
+			d(
+				"Course",
+				Vector3.new(0.3, 0.32, right),
+				CFrame.new(outX - 0.15, courseY, centre.Z + hz - right / 2),
+				courseColor,
+				Enum.Material.Concrete
+			)
+		end
+	end
+	local streakColor = color:Lerp(Color3.new(0, 0, 0), 0.5)
+	for k = 1, math.floor(size.X / 9) do
+		for _, sgn in { -1, 1 } do
+			local x = centre.X
+				- hx
+				+ ((k * 9 + seed + (if sgn > 0 then 4 else 0)) % math.max(1, math.floor(size.X - 2)))
+				+ 1
+			local len = size.Y * (0.25 + ((seed + k * 5) % 4) * 0.08)
+			local streak = d(
+				"Streak",
+				Vector3.new(0.9, len, 0.04),
+				CFrame.new(x, top - 1 - len / 2, centre.Z + sgn * (hz + 0.03)),
+				streakColor
+			)
+			streak.Transparency = 0.72
+		end
+	end
+	-- Gutters along the sides, downpipes at the back corners.
+	for _, sgn in { -1, 1 } do
+		d(
+			"Gutter",
+			Vector3.new(size.X + 1, 0.35, 0.4),
+			CFrame.new(centre.X, top - 0.2, centre.Z + sgn * (hz + 0.75)),
+			trimColor,
+			Enum.Material.Metal
+		)
+		d(
+			"Downpipe",
+			Vector3.new(0.4, size.Y + 0.6, 0.4),
+			CFrame.new(centre.X + hx - 0.8, centre.Y + 0.3, centre.Z + sgn * (hz + 0.6)),
+			trimColor,
+			Enum.Material.Metal
+		)
+		d(
+			"Shoe",
+			Vector3.new(0.7, 0.3, 0.4),
+			CFrame.new(centre.X + hx - 1.05, base + 0.15, centre.Z + sgn * (hz + 0.6)),
+			trimColor,
+			Enum.Material.Metal
+		)
+	end
+	-- Services on one side: meter box with conduit, and a wall-mounted AC unit at the back.
+	local sideZ = centre.Z - hz - 0.3
+	d(
+		"MeterBox",
+		Vector3.new(1.3, 1.7, 0.5),
+		CFrame.new(centre.X - hx + 3, base + 4.2, sideZ),
+		Color3.fromRGB(120, 124, 120),
+		Enum.Material.Metal
+	)
+	d(
+		"MeterGlass",
+		Vector3.new(0.6, 0.6, 0.06),
+		CFrame.new(centre.X - hx + 3, base + 4.4, sideZ - 0.27),
+		Color3.fromRGB(200, 210, 200),
+		Enum.Material.Glass
+	)
+	d(
+		"Conduit",
+		Vector3.new(0.2, size.Y - 5.2, 0.2),
+		CFrame.new(centre.X - hx + 3, base + 5 + (size.Y - 5.2) / 2, sideZ + 0.05),
+		trimColor,
+		Enum.Material.Metal
+	)
+	if size.Z > 14 then
+		local acZ = centre.Z + hz * 0.45
+		local acY = base + math.max(8.6, size.Y - 3.2)
+		d(
+			"WallAC",
+			Vector3.new(1.3, 1.6, 2.6),
+			CFrame.new(centre.X + hx + 0.65, acY, acZ),
+			Color3.fromRGB(176, 176, 170),
+			Enum.Material.Metal
+		)
+		for k = -2, 2 do
+			d(
+				"WallACGrille",
+				Vector3.new(0.06, 1.2, 0.12),
+				CFrame.new(centre.X + hx + 1.32, acY, acZ + k * 0.42),
+				trimColor,
+				Enum.Material.Metal
+			)
+		end
+		local stain =
+			d("ACStain", Vector3.new(0.05, 3.5, 1.2), CFrame.new(centre.X + hx + 0.04, acY - 2.6, acZ), streakColor)
+		stain.Transparency = 0.6
+	end
+	-- A fixed ladder up the back.
+	if size.Y >= 9 then
+		local lz = centre.Z - hz * 0.6
+		for _, sgn in { -1, 1 } do
+			d(
+				"LadderRail",
+				Vector3.new(0.14, size.Y + 1.2, 0.14),
+				CFrame.new(centre.X + hx + 0.45, centre.Y + 0.6, lz + sgn * 0.7),
+				trimColor,
+				Enum.Material.Metal
+			)
+		end
+		for k = 0, math.floor((size.Y - 2) / 1.1) do
+			d(
+				"LadderRung",
+				Vector3.new(0.1, 0.1, 1.4),
+				CFrame.new(centre.X + hx + 0.45, base + 2 + k * 1.1, lz),
+				trimColor,
+				Enum.Material.Metal
+			)
+		end
+	end
 	if size.X * size.Z > 320 then
 		for i, frac in { 0.35, -0.3 } do
 			local unit = d(
