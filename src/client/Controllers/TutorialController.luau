@@ -68,7 +68,7 @@ local function buildOffer()
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 12, 1, -12),
 		Size = UDim2.new(0.5, -18, 0, 44),
-		BackgroundColor3 = Color3.fromRGB(40, 140, 70),
+		Variant = "primary",
 	})
 	Gui.button(offer, "Later", function()
 		close()
@@ -77,6 +77,7 @@ local function buildOffer()
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -12, 1, -12),
 		Size = UDim2.new(0.5, -18, 0, 44),
+		Variant = "ghost",
 	})
 end
 

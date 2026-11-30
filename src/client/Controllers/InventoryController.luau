@@ -99,7 +99,7 @@ function InventoryController:Start()
 		if not canAct() or not id then
 			return
 		end
-		local def = Config.Items[id]
+		local def = Config.Items.Items[id]
 		local camera = workspace.CurrentCamera
 		if not def or not def.throwable or not camera then
 			return
@@ -123,7 +123,7 @@ function InventoryController:Start()
 	-- Touch: only show THROW when holding something throwable.
 	local function refreshTouch()
 		local id = InventoryController.selectedItem()
-		local def = id and Config.Items[id]
+		local def = id and Config.Items.Items[id]
 		Input.setTouchVisible("Throw", def ~= nil and def.throwable == true)
 		Input.setTouchVisible("Use", id ~= nil)
 	end

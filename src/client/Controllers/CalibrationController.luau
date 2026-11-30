@@ -79,7 +79,7 @@ function CalibrationController:Init()
 	Gui.button(row, "Done", function()
 		panel.Visible = false
 		Settings.set("calibrated", true)
-	end, { Size = UDim2.fromOffset(100, 44), BackgroundColor3 = Color3.fromRGB(40, 140, 70) })
+	end, { Size = UDim2.fromOffset(100, 44), Variant = "primary" })
 end
 
 function CalibrationController:Start()

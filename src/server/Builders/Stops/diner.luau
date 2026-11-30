@@ -9,6 +9,7 @@ local StopKit = require(script.Parent.Parent:WaitForChild("StopKit"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Build = require(Shared.Util.Build)
 local Config = require(Shared.Config)
+local ItemArt = require(Shared.ItemArt)
 local Net = require(Shared.Net)
 local Registry = require(script.Parent.Parent.Parent:WaitForChild("Registry"))
 
@@ -241,6 +242,7 @@ return function(parent: Instance, frame: CFrame, ctx: StopKit.Ctx, title: string
 			material = Enum.Material.SmoothPlastic,
 			collide = false,
 		}, menu)
+		ItemArt.dress(item, entry.id)
 		local prompt =
 			Build.prompt(item, string.format("Buy (%d transfers)", entry.price), def.name, 0.3, 8, "BuyPrompt")
 		prompt.Triggered:Connect(function(player: Player)

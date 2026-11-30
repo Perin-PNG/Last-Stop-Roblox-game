@@ -139,12 +139,13 @@ function ShareController:Init()
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 10, 1, -10),
 		Size = UDim2.new(0.62, -14, 0, 38),
-		BackgroundColor3 = Color3.fromRGB(170, 120, 40),
+		Variant = "primary",
 	})
 	Gui.button(card, "Not now", hide, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -10, 1, -10),
 		Size = UDim2.new(0.38, -6, 0, 38),
+		Variant = "ghost",
 	})
 end
 

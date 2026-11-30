@@ -17,6 +17,7 @@ local Build = require(Shared.Util.Build)
 local Net = require(Shared.Net)
 local Perks = require(Shared.Perks)
 local Log = require(Shared.Log)
+local ItemArt = require(Shared.ItemArt)
 
 local Registry = require(script.Parent.Parent:WaitForChild("Registry"))
 
@@ -136,6 +137,7 @@ local function updateHeld(player: Player)
 		group = "Players",
 	})
 	part.Massless = true
+	ItemArt.dress(part, id)
 	local weld = Instance.new("Weld")
 	weld.Part0 = hand
 	weld.Part1 = part
@@ -386,21 +388,9 @@ function InventoryService.spawnItem(id: string, cf: CFrame, parent: Instance?, a
 		group = "Items",
 		attrs = { Item = displayId(id), Amount = amount },
 	})
+	ItemArt.dress(part, displayId(id))
 	if displayId(id) == "fragment" then
-		part.Material = Enum.Material.Neon
-		part.Color = Color3.fromRGB(255, 240, 200)
 		Build.light(part, "Point", Color3.fromRGB(255, 230, 170), 0.8, 8)
-	elseif id == "battery" then
-		Build.part(part, {
-			name = "Cap",
-			size = Vector3.new(0.3, 0.1, 0.3),
-			cf = part.CFrame * CFrame.new(0, shown.size.Y / 2 + 0.05, 0),
-			color = Color3.fromRGB(200, 200, 200),
-			collide = false,
-		})
-	elseif id == "transfers" then
-		part.Material = Enum.Material.Neon
-		part.Transparency = 0.2
 	end
 	worldItems[part] = id
 	-- Dropped inside the bus: it rides along instead of being left on the road.
@@ -717,6 +707,7 @@ function InventoryService.throw(player: Player, slot: number, dir: Vector3)
 			collide = false,
 			group = "Items",
 		})
+		ItemArt.dress(lob, id)
 		Bus.attach(lob)
 		task.delay(0.3, function()
 			if lob.Parent then
@@ -736,6 +727,7 @@ function InventoryService.throw(player: Player, slot: number, dir: Vector3)
 		touch = true,
 		group = "Items",
 	})
+	ItemArt.dress(part, id)
 	part.AssemblyLinearVelocity = dir * Tuning.ThrowSpeed + Vector3.new(0, 8, 0)
 	pcall(function()
 		part:SetNetworkOwner(nil)

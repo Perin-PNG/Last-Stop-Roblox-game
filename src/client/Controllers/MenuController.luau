@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent
 local Gui = require(Client:WaitForChild("Gui"))
@@ -35,6 +36,7 @@ local wallet: TextLabel
 local body: ScrollingFrame
 local tabButtons: { [string]: TextButton } = {}
 local closeButton: TextButton
+local panelScale: UIScale? = nil
 local tab = "Kiosk"
 local open = false
 local TABS = { "Kiosk", "Perks", "Journal", "Catalog", "Route", "Settings" }
@@ -72,14 +74,39 @@ local function nextOrder(): number
 end
 
 local function section(text: string)
-	Gui.label(body, text, {
-		Size = UDim2.new(1, 0, 0, 26),
-		Font = Gui.FontBold,
-		MaxText = 16,
-		TextColor3 = Colors.Accent,
-		TextXAlignment = Enum.TextXAlignment.Left,
+	-- A small amber tick, the heading in spaced capitals, and a hairline to the edge.
+	local f = Gui.frame(body, {
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1,
 		LayoutOrder = nextOrder(),
 	})
+	local tick = Gui.frame(f, {
+		Position = UDim2.fromOffset(0, 10),
+		Size = UDim2.fromOffset(3, 14),
+		BackgroundColor3 = Colors.Accent,
+		BackgroundTransparency = 0,
+	})
+	Gui.corner(tick, 2)
+	local label = Gui.label(f, string.upper(text), {
+		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.new(1, -10, 0, 22),
+		Font = Gui.FontHeavy,
+		MaxText = 14,
+		TextColor3 = Colors.Accent,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = false,
+		TextSize = 14,
+		AutomaticSize = Enum.AutomaticSize.X,
+	})
+	label.Size = UDim2.fromOffset(0, 22)
+	local rule = Gui.frame(f, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 17),
+		Size = UDim2.new(1, -24 - math.min(320, #text * 10), 0, 1),
+		BackgroundColor3 = Colors.Accent,
+		BackgroundTransparency = 0.8,
+	})
+	local _ = rule
 end
 
 local function note(text: string, color: Color3?)
@@ -96,12 +123,21 @@ end
 type Button = { text: string, onClick: () -> (), primary: boolean? }
 local function row(swatch: Color3?, title: string, sub: string, buttons: { Button }, dim: boolean?)
 	local f = Gui.frame(body, {
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = Color3.fromRGB(24, 26, 34),
-		BackgroundTransparency = 0.1,
+		Size = UDim2.new(1, -4, 0, 54),
+		BackgroundColor3 = Color3.fromRGB(22, 24, 31),
+		BackgroundTransparency = 0.05,
 		LayoutOrder = nextOrder(),
 	})
-	Gui.corner(f, 6)
+	Gui.corner(f, 8)
+	Gui.stroke(f, Color3.fromRGB(255, 255, 255), 1)
+	local edge = f:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Transparency = 0.92
+	end
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 210))
+	shade.Parent = f
 	local left = 10
 	if swatch then
 		local s = Gui.frame(f, {
@@ -136,7 +172,7 @@ local function row(swatch: Color3?, title: string, sub: string, buttons: { Butto
 			Position = UDim2.new(1, -10 - (#buttons - i) * 92, 0.5, 0),
 			Size = UDim2.fromOffset(84, 32),
 			MaxText = 14,
-			BackgroundColor3 = if b.primary then Color3.fromRGB(150, 100, 30) else Color3.fromRGB(40, 44, 56),
+			Variant = if b.primary then "primary" else "secondary",
 		})
 		local _ = btn
 	end
@@ -608,7 +644,7 @@ local function redraw()
 	local tokens = (me():GetAttribute("Tokens") :: number?) or 0
 	wallet.Text = `{tokens} Tokens   Rank {me():GetAttribute("Rank") or 1}`
 	for name, b in tabButtons do
-		b.BackgroundColor3 = if name == tab then Color3.fromRGB(150, 100, 30) else Color3.fromRGB(34, 36, 46)
+		Gui.setVariant(b, if name == tab then "primary" else "ghost")
 	end
 	local draw = DRAW[tab]
 	local ok, err = pcall(function()
@@ -624,6 +660,12 @@ function MenuController.show(which: string?)
 		tab = which
 	end
 	open = true
+	if not screen.Enabled and panelScale then
+		panelScale.Scale = 0.96
+		TweenService:Create(panelScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	end
 	screen.Enabled = true
 	closeButton.Modal = true -- frees the mouse in first person
 	redraw()
@@ -682,8 +724,56 @@ function MenuController:Init()
 		BackgroundColor3 = Color3.fromRGB(12, 13, 18),
 		BackgroundTransparency = 0.04,
 	})
-	Gui.corner(panel, 10)
+	Gui.corner(panel, 12)
 	Gui.stroke(panel, Color3.fromRGB(255, 176, 64), 1)
+	local panelEdge = panel:FindFirstChildOfClass("UIStroke")
+	if panelEdge then
+		panelEdge.Transparency = 0.55
+	end
+	-- Everything behind the kiosk dims, and the kiosk eases in.
+	local dim = Instance.new("Frame")
+	dim.Name = "Dim"
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.new(0, 0, 0)
+	dim.BackgroundTransparency = 0.45
+	dim.BorderSizePixel = 0
+	dim.ZIndex = 0
+	dim.Parent = screen
+	panel.ZIndex = 1
+	local scaler = Instance.new("UIScale")
+	scaler.Parent = panel
+	panelScale = scaler
+	-- The header band: a warm wash behind the title, fading down into the panel.
+	local band = Instance.new("Frame")
+	band.Name = "Band"
+	band.Size = UDim2.new(1, 0, 0, 86)
+	band.BackgroundColor3 = Color3.fromRGB(255, 176, 64)
+	band.BackgroundTransparency = 0.9
+	band.BorderSizePixel = 0
+	band.Parent = panel
+	Gui.corner(band, 12)
+	local bandFade = Instance.new("UIGradient")
+	bandFade.Rotation = 90
+	bandFade.Transparency = NumberSequence.new(0, 1)
+	bandFade.Parent = band
+	-- A ticket's perforation under the tabs.
+	local perf = Instance.new("Frame")
+	perf.Name = "Perforation"
+	perf.Position = UDim2.fromOffset(16, 86)
+	perf.Size = UDim2.new(1, -32, 0, 2)
+	perf.BackgroundTransparency = 1
+	perf.ClipsDescendants = true
+	perf.Parent = panel
+	Gui.list(perf, 6, true)
+	for i = 1, 120 do
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(6, 2)
+		dot.BackgroundColor3 = Color3.fromRGB(255, 176, 64)
+		dot.BackgroundTransparency = 0.7
+		dot.BorderSizePixel = 0
+		dot.LayoutOrder = i
+		dot.Parent = perf
+	end
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(760, 520)
 	limit.Parent = panel
@@ -703,10 +793,11 @@ function MenuController:Init()
 		MaxText = 16,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
-	closeButton = Gui.button(panel, "X", MenuController.hide, {
+	closeButton = Gui.button(panel, "\u{2715}", MenuController.hide, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 10),
-		Size = UDim2.fromOffset(36, 32),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(34, 32),
+		Variant = "ghost",
 	})
 	local tabs = Gui.frame(panel, {
 		Position = UDim2.fromOffset(16, 48),
@@ -722,8 +813,8 @@ function MenuController:Init()
 	end
 	body = Instance.new("ScrollingFrame")
 	body.Name = "Body"
-	body.Position = UDim2.fromOffset(16, 92)
-	body.Size = UDim2.new(1, -32, 1, -104)
+	body.Position = UDim2.fromOffset(16, 96)
+	body.Size = UDim2.new(1, -32, 1, -108)
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
 	body.ScrollBarThickness = 6
@@ -737,9 +828,9 @@ function MenuController:Init()
 	Gui.button(hud, "MENU", MenuController.toggle, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 12),
-		Size = UDim2.fromOffset(70, 30),
-		MaxText = 13,
-		BackgroundTransparency = 0.3,
+		Size = UDim2.fromOffset(84, 32),
+		MaxText = 14,
+		Variant = "ghost",
 	})
 end
 

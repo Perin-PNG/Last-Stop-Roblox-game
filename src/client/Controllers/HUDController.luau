@@ -19,6 +19,7 @@ local Registry = require(Client:WaitForChild("Registry"))
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local ItemArt = require(Shared:WaitForChild("ItemArt"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Text = Config.Text
@@ -32,6 +33,7 @@ local Settings: any
 local root: ScreenGui
 local slotFrames: { Frame } = {}
 local slotLabels: { TextLabel } = {}
+local slotViews: { [number]: ViewportFrame } = {}
 local battery: TextLabel
 local pockets: TextLabel
 local portraits: Frame
@@ -212,10 +214,26 @@ local function buildSlots()
 			MaxText = 12,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
+		-- The item itself, turning slowly in a little window, with its name underneath.
+		local view = Instance.new("ViewportFrame")
+		view.Name = "Icon"
+		view.BackgroundTransparency = 1
+		view.Size = UDim2.new(1, -8, 1, -20)
+		view.Position = UDim2.fromOffset(4, 4)
+		view.Ambient = Color3.fromRGB(150, 150, 160)
+		view.LightColor = Color3.fromRGB(255, 240, 220)
+		view.LightDirection = Vector3.new(-1, -2, -1)
+		view.Parent = f
+		local viewCam = Instance.new("Camera")
+		viewCam.FieldOfView = 30
+		viewCam.Parent = view
+		view.CurrentCamera = viewCam
+		slotViews[n] = view
 		local l = Gui.label(f, "", {
-			Size = UDim2.new(1, -8, 1, -18),
-			Position = UDim2.fromOffset(4, 14),
-			MaxText = 14,
+			AnchorPoint = Vector2.new(0, 1),
+			Size = UDim2.new(1, -8, 0, 16),
+			Position = UDim2.new(0, 4, 1, -2),
+			MaxText = 12,
 			Font = Gui.FontBold,
 		})
 		local hit = Instance.new("TextButton")
@@ -265,6 +283,37 @@ local function buildSlots()
 	})
 end
 
+-- Put an item's model in a slot's window, framed to fit.
+local function showIcon(n: number, id: string?)
+	local view = slotViews[n]
+	if not view or view:GetAttribute("Item") == id then
+		return
+	end
+	view:SetAttribute("Item", id)
+	for _, c in view:GetChildren() do
+		if c:IsA("BasePart") or c:IsA("Model") then
+			c:Destroy()
+		end
+	end
+	local def = id and Config.Items.Items[id]
+	if not id or not def then
+		return
+	end
+	local box = Instance.new("Part")
+	box.Size = def.size
+	box.Color = def.color
+	box.Anchored = true
+	box.CFrame = CFrame.Angles(math.rad(-15), math.rad(35), 0)
+	ItemArt.dress(box, id)
+	box.Parent = view
+	local cam = view.CurrentCamera
+	if cam then
+		local radius = math.max(def.size.Magnitude * 0.5, 0.25)
+		local distance = radius / math.tan(math.rad(cam.FieldOfView * 0.5)) * 1.15
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, radius * 0.35, distance), Vector3.zero)
+	end
+end
+
 local function refreshSlots()
 	local slots = Inventory.slots()
 	local selected = Inventory.selected()
@@ -272,7 +321,7 @@ local function refreshSlots()
 		local id = slots[n]
 		local f = slotFrames[n]
 		local l = slotLabels[n]
-		local def = if id ~= "" and id ~= "+" then Config.Items[id] else nil
+		local def = if id ~= "" and id ~= "+" then Config.Items.Items[id] else nil
 		if id == "+" then
 			l.Text = "\u{2190}"
 			l.TextColor3 = Colors.Dim
@@ -282,6 +331,7 @@ local function refreshSlots()
 		else
 			l.Text = ""
 		end
+		showIcon(n, if def then id else nil)
 		local stroke = f:FindFirstChildOfClass("UIStroke")
 		local isSel = n == selected or (id == "+" and n - 1 == selected)
 		if stroke then
@@ -433,7 +483,7 @@ local function showEnd(summary: any)
 	Gui.list(endFrame, 10)
 	Gui.label(endFrame, ending.title, {
 		Size = UDim2.new(1, 0, 0, 64),
-		Font = Enum.Font.GothamBlack,
+		Font = Gui.FontHeavy,
 		MaxText = 56,
 		TextColor3 = if summary.ending == "Home" then Colors.Good else Colors.Danger,
 		LayoutOrder = 1,
@@ -507,7 +557,7 @@ local function showRewards(p: any)
 			row(tostring(note), Colors.Accent, 14)
 		end
 	end
-	row(`+{tonumber(p.total) or 0} Tokens`, Colors.Good, 26, Enum.Font.GothamBlack)
+	row(`+{tonumber(p.total) or 0} Tokens`, Colors.Good, 26, Gui.FontHeavy)
 	local xp, from, to = tonumber(p.xp) or 0, tonumber(p.thisRankXP) or 0, tonumber(p.nextRankXP) or 1
 	local share = math.clamp((xp - from) / math.max(to - from, 1), 0, 1)
 	row(
@@ -534,7 +584,7 @@ local function showRewards(p: any)
 		order += 1
 		Gui.button(box, "Double your Tokens", function()
 			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, doubler)
-		end, { Size = UDim2.new(1, 0, 0, 40), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(150, 100, 30) })
+		end, { Size = UDim2.new(1, 0, 0, 40), LayoutOrder = order, Variant = "primary" })
 	end
 end
 
@@ -650,7 +700,7 @@ function HUDController:Init()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.3),
 		Size = UDim2.new(0.8, 0, 0, 60),
-		Font = Enum.Font.GothamBlack,
+		Font = Gui.FontHeavy,
 		MaxText = 48,
 		TextStrokeTransparency = 0.6,
 		Visible = false,
