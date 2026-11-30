@@ -40,6 +40,7 @@ local PA = {
 	doorsClosing = "Doors closing.",
 	stalled = "Out of fuel. This bus will not depart until it is refueled.",
 	patienceZero = "Last stop for you.",
+	throwOff = "This is your stop.",
 	terminal = "Terminal. All passengers must disembark.",
 	goodCall = "Good call, Unit 9.",
 	offRoute = "Unit 9, you are off route.",

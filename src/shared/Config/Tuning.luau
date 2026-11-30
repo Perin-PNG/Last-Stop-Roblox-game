@@ -111,6 +111,7 @@ Tuning.Patience = {
 	OverrideAt = 50,
 	TunnelAt = 25,
 	ResetAfterZero = 60,
+	ThrownWatchSeconds = 4.5, -- after a throw-off, how long you lie there watching the bus go
 }
 
 Tuning.Mirror = {

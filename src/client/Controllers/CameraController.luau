@@ -17,10 +17,18 @@ local CameraController = {}
 
 local player = Players.LocalPlayer
 CameraController.spectating = false
+-- A scripted scene (the Driver throwing you off) owns the camera while this is set.
+CameraController.cinematic = false
 
 local function wantFirstPerson(): boolean
 	local state = State.mine("State")
-	if CameraController.spectating or state == "Static" or state == "Lobby" or state == nil then
+	if
+		CameraController.cinematic
+		or CameraController.spectating
+		or state == "Static"
+		or state == "Lobby"
+		or state == nil
+	then
 		return false
 	end
 	return true

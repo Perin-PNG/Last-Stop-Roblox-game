@@ -15,6 +15,8 @@ local Signal = require(Shared.Util.Signal)
 local Net = require(Shared.Net)
 local Place = require(Shared.Place)
 local Log = require(Shared.Log)
+local DriverThrow = require(Shared.DriverThrow)
+local Ragdoll = require(Shared.Ragdoll)
 
 local Registry = require(script.Parent.Parent:WaitForChild("Registry"))
 
@@ -290,8 +292,85 @@ local function eject(player: Player, built: any)
 		return
 	end
 	local cf = built.refs.frame * CFrame.new(6, 3, 0)
-	character:PivotTo(cf * CFrame.Angles(0, math.rad(90), 0))
+	Bus.placeCharacter(character, cf * CFrame.Angles(0, math.rad(90), 0))
 	Net.notify(player, "Toast", { text = "The Driver has put you off the bus." })
+end
+
+-- Patience zero, played out: the Driver gets up, walks down the aisle, takes the offender
+-- by the collar and throws them out of the nearest door. Every client draws the Driver
+-- from the shared timeline in Shared/DriverThrow; the rider's own client carries and
+-- throws its own character. Returns how long the scene runs, or nil when the rider can't
+-- be reached (downed, already outside) and the plain push is used instead.
+local function throwOff(player: Player, built: any, token: number): number?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local refs = Bus.refs
+	if not character or not humanoid or humanoid.Health <= 0 or not refs then
+		return nil
+	end
+	if PlayerState.state(player) ~= "Aboard" or not Bus.isAboard(player) then
+		return nil
+	end
+	local cf = Bus.riderCFrame(player)
+	if not cf then
+		return nil
+	end
+	local z = refs.root.CFrame:PointToObjectSpace(cf.Position).Z
+	local plan = DriverThrow.plan(z)
+	local seat = humanoid.SeatPart
+	if seat then
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		humanoid.Sit = false
+	end
+	Driver.mirrorEnabled = false
+	Cabin.cordEnabled = false
+	player:SetAttribute("Thrown", true)
+	Net.notifyAll("DriverThrow", { userId = player.UserId, z = z, start = workspace:GetServerTimeNow() })
+	Driver.say(PA.throwOff)
+	Log.info("Run", "Driver throws", player.Name, "off at", built.id)
+	local started = os.clock()
+	local function since(): number
+		return os.clock() - started
+	end
+	task.spawn(function()
+		task.wait(plan.throwAt)
+		-- Go limp as he lets go; the rider's own client flings the body out of the door.
+		local body = player.Character
+		if body and body == character and humanoid.Health > 0 then
+			Ragdoll.set(body, true)
+		end
+		task.wait(1.5)
+		-- If the client never threw itself out (left, lagged, cheated), push it out.
+		if alive(token) and player.Parent and Bus.isAboard(player) then
+			eject(player, built)
+		end
+		task.wait(math.max(0, plan.doneAt - since()))
+		Driver.mirrorEnabled = true
+		if alive(token) and RunState:GetAttribute("Phase") == "Stop" then
+			Cabin.cordEnabled = true
+		end
+		-- Stay down until the bus has gone (watching it go), then get up.
+		local leftAt: number? = nil
+		while alive(token) and player.Parent and player.Character == body and since() < plan.throwAt + 40 do
+			if RunState:GetAttribute("Phase") ~= "Stop" then
+				leftAt = leftAt or os.clock()
+			end
+			if leftAt and os.clock() - leftAt > Tuning.Patience.ThrownWatchSeconds then
+				break
+			end
+			task.wait(0.2)
+		end
+		if body and body.Parent then
+			Ragdoll.set(body, false)
+		end
+		if player.Parent then
+			player:SetAttribute("Thrown", nil)
+		end
+	end)
+	return plan.doneAt
 end
 
 local function runStop(built: any, token: number)
@@ -321,21 +400,26 @@ local function runStop(built: any, token: number)
 		Net.notifyAll("Hint", { id = "loop_check" })
 	end
 	local timer = timerFor(tier, built.overtime or 0)
-	local ejected: Player? = nil
-	if Driver.ejectNext then
-		ejected = Driver.ejectNext
+	local ejected: Player? = Driver.ejectNext
+	Cabin.resetCord()
+	Bus.setDoors(true)
+	Cabin.cordEnabled = true
+	if ejected then
+		Driver.afterEject()
 		timer = 12
+		if ejected.Parent then
+			local took = throwOff(ejected, built, token)
+			if took then
+				-- The bus leaves soon after he sits back down, so the thrown rider sees it go.
+				timer = math.ceil(took + 2.5)
+			else
+				eject(ejected, built)
+			end
+		end
 	end
 	local deadline = now() + timer
 	RunState:SetAttribute("Timer", timer)
 	RunState:SetAttribute("Deadline", deadline)
-	Cabin.resetCord()
-	Bus.setDoors(true)
-	Cabin.cordEnabled = true
-	if ejected and ejected.Parent then
-		eject(ejected, built)
-		Driver.afterEject()
-	end
 	Stops.activate(built, deadline)
 	if entities and not built.terminal then
 		entities.wakeStop(built)

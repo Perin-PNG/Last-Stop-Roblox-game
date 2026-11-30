@@ -536,7 +536,8 @@ end
 local function headStep(dt: number)
 	local bus = State.bus()
 	local driver = bus and bus:FindFirstChild("Driver")
-	local wanted = State.mine("State") == "Aboard" and active() and driver ~= nil
+	local throw = Registry.find("DriverThrowController")
+	local wanted = State.mine("State") == "Aboard" and active() and driver ~= nil and not (throw and throw.active)
 	if not wanted then
 		releaseHead()
 		return
