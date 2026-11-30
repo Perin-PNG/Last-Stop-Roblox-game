@@ -119,6 +119,56 @@ local function makeDriver(parent: Instance, at: CFrame): Model
 			group = "Bus",
 		})
 	end
+	-- Detail: neck and hair under the cap, ears, a pale collar, hands on the wheel and
+	-- legs down to the pedals. Still no face.
+	local skin = Color3.fromRGB(150, 140, 130)
+	local function bit(name: string, size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
+		local part = Build.part(m, {
+			name = name,
+			size = size,
+			cf = cf,
+			color = color,
+			material = Enum.Material.SmoothPlastic,
+			collide = false,
+			query = false,
+			shape = shape,
+			group = "Bus",
+		})
+		part.Massless = true
+		return part
+	end
+	bit("Neck", Vector3.new(0.7, 0.6, 0.7), torso.CFrame * CFrame.new(0, 1.65, -0.1), skin)
+	bit("Collar", Vector3.new(1.3, 0.3, 1.0), torso.CFrame * CFrame.new(0, 1.55, 0.05), Color3.fromRGB(200, 200, 192))
+	bit("Hair", Vector3.new(1.35, 0.7, 0.5), head.CFrame * CFrame.new(0, 0.15, 0.45), Color3.fromRGB(46, 42, 40))
+	for side = -1, 1, 2 do
+		bit("Ear", Vector3.new(0.15, 0.4, 0.3), head.CFrame * CFrame.new(side * 0.7, 0, 0.05), skin)
+		bit(
+			"Epaulette",
+			Vector3.new(0.7, 0.12, 0.5),
+			torso.CFrame * CFrame.new(side * 1.25, 1.8, 0.1),
+			Color3.fromRGB(190, 160, 70)
+		)
+		bit("Hand", Vector3.new(0.5, 0.5, 0.5), seatCf * CFrame.new(side * 0.75, 4.35, -0.95), skin, Enum.PartType.Ball)
+		bit(
+			"Thigh",
+			Vector3.new(0.95, 0.9, 2.1),
+			seatCf * CFrame.new(side * 0.55, 2.2, -0.75),
+			Color3.fromRGB(28, 30, 36)
+		)
+		bit(
+			"Shin",
+			Vector3.new(0.85, 2.0, 0.85),
+			seatCf * CFrame.new(side * 0.55, 1.15, -1.75),
+			Color3.fromRGB(28, 30, 36)
+		)
+		bit(
+			"Shoe",
+			Vector3.new(0.85, 0.5, 1.3),
+			seatCf * CFrame.new(side * 0.55, 0.25, -2.0),
+			Color3.fromRGB(14, 14, 16)
+		)
+	end
+	bit("CapBadge", Vector3.new(0.35, 0.3, 0.06), head.CFrame * CFrame.new(0, 0.8, -0.74), Color3.fromRGB(200, 170, 80))
 	m.PrimaryPart = torso
 	return m
 end
@@ -168,7 +218,30 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		return Build.part(model, opts)
 	end
 
+	-- Detail: shapes that make it read as a real transit bus. All decoration is massless,
+	-- uncollidable and unqueryable so it never changes how the bus drives or what rays hit.
+	local function D(name: string, size: Vector3, cf: CFrame, color: Color3, props: { [string]: any }?): Part
+		local opts: { [string]: any } = { collide = false, query = false }
+		if props then
+			for k, v in props do
+				opts[k] = v
+			end
+		end
+		local part = P(name, size, cf, color, opts)
+		part.Massless = true
+		return part
+	end
 	local body = livery or C.BusBody
+	-- Palette for the detail pass.
+	local trim = Color3.fromRGB(26, 28, 32)
+	local ACCENT = Color3.fromRGB(240, 160, 50)
+	local LINING = Color3.fromRGB(150, 152, 150)
+	local LINING_HIGH = Color3.fromRGB(205, 205, 198)
+	local TRIM_GREY = Color3.fromRGB(78, 80, 84)
+	local GLASS = Color3.fromRGB(90, 112, 122)
+	local SHELL = Color3.fromRGB(96, 98, 104)
+	local CHROME = Color3.fromRGB(190, 194, 198)
+	local POLE_YELLOW = Color3.fromRGB(232, 196, 40)
 	local W, LEN = BusBuilder.Width, BusBuilder.Length
 	local halfW, halfL = W / 2, LEN / 2
 
@@ -213,16 +286,28 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		P("WallLow", Vector3.new(0.5, 4, len), L(x, 2, zc), body, { material = Enum.Material.Metal })
 		P("WallHigh", Vector3.new(0.5, 2, len), L(x, 10, zc), body, { material = Enum.Material.Metal })
 		if withWindow then
-			P("Window", Vector3.new(0.3, 5, len), L(x, 6.5, zc), C.Glass, {
-				transparency = 0.72,
+			P("Window", Vector3.new(0.3, 5, len), L(x, 6.5, zc), GLASS, {
+				transparency = 0.7,
 				material = Enum.Material.Glass,
 				attrs = { Window = true },
 			})
 		else
 			P("WallMid", Vector3.new(0.5, 5, len), L(x, 6.5, zc), body, { material = Enum.Material.Metal })
 		end
-		-- Stripe on the outside
+		-- Stripe on the outside, with a thin amber pinstripe under it.
 		P("Stripe", Vector3.new(0.1, 0.6, len), L(side * (halfW + 0.02), 3.4, zc), C.BusStripe, { collide = false })
+		D("Pinstripe", Vector3.new(0.1, 0.14, len), L(side * (halfW + 0.03), 2.85, zc), ACCENT)
+		-- Inside: moulded lining, a window sill and the heater duct along the floor.
+		local inX = side * (halfW - 0.55)
+		D("Lining", Vector3.new(0.08, 3.9, len), L(inX, 2.05, zc), LINING, { material = Enum.Material.SmoothPlastic })
+		D("LiningHigh", Vector3.new(0.08, 1.9, len), L(inX, 10, zc), LINING_HIGH)
+		if withWindow then
+			D("Sill", Vector3.new(0.45, 0.14, len), L(side * (halfW - 0.75), 4.05, zc), TRIM_GREY)
+			D("SealIn", Vector3.new(0.12, 0.18, len), L(side * (halfW - 0.56), 9, zc), TRIM_GREY)
+		end
+		D("HeaterDuct", Vector3.new(0.45, 0.55, len), L(side * (halfW - 0.8), 0.28, zc), TRIM_GREY, {
+			material = Enum.Material.Metal,
+		})
 	end
 
 	local fd0, fd1 = BusBuilder.FrontDoorZ - BusBuilder.DoorWidth / 2, BusBuilder.FrontDoorZ + BusBuilder.DoorWidth / 2
@@ -280,7 +365,30 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		transparency = 0.6,
 		material = Enum.Material.Glass,
 	})
-	P("FrontHigh", Vector3.new(W, 1.5, 0.5), L(0, 10.25, -halfL + 0.25), body)
+	P("FrontHigh", Vector3.new(W, 1.5, 0.5), L(0, 10.25, -halfL + 0.25), Color3.fromRGB(22, 24, 28))
+	-- Black window surround with a centre divider, the livery carried across the nose,
+	-- and the fleet badge on the stripe.
+	local surround = Color3.fromRGB(22, 24, 28)
+	for _, side in { -1, 1 } do
+		D("WindshieldPillar", Vector3.new(0.55, 5.6, 0.14), L(side * (halfW - 0.27), 6.75, -halfL - 0.03), surround)
+		D("RearPillarTrim", Vector3.new(0.3, 4.2, 0.12), L(side * (halfW - 1.4), 7, halfL + 0.02), surround)
+	end
+	D("WindshieldSill", Vector3.new(W, 0.35, 0.16), L(0, 4.1, -halfL - 0.03), surround)
+	D("WindshieldDivider", Vector3.new(0.22, 5.4, 0.12), L(0, 6.75, -halfL - 0.02), surround)
+	for _, z in { -halfL - 0.03, halfL + 0.03 } do
+		D("NoseStripe", Vector3.new(W - 0.2, 0.6, 0.1), L(0, 3.4, z), C.BusStripe)
+		D("NosePinstripe", Vector3.new(W - 0.2, 0.14, 0.1), L(0, 2.85, z), ACCENT)
+	end
+	local badge, badgeLabel = Build.sign(model, {
+		name = "FleetBadge",
+		size = Vector3.new(2.4, 0.6, 0.05),
+		cf = L(0, 3.4, -halfL - 0.1),
+		color = C.BusStripe,
+		collide = false,
+		group = "Bus",
+	}, "HCTA", Enum.NormalId.Front, C.White)
+	badge.Massless = true
+	badgeLabel.Font = Enum.Font.GothamBlack
 	P("RearLow", Vector3.new(W, 5, 0.5), L(0, 2.5, halfL - 0.25), body, { material = Enum.Material.Metal })
 	local rearWindow = P("RearWindow", Vector3.new(W - 3, 4, 0.3), L(0, 7, halfL - 0.2), C.Glass, {
 		transparency = 0.55,
@@ -311,34 +419,44 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 	}, "9N  NIGHT OWL", Enum.NormalId.Front, Color3.fromRGB(255, 170, 60))
 	destSign.Material = Enum.Material.Neon
 
-	-- Wheels (decoration only)
-	for _, z in { -18, 18 } do
-		for side = -1, 1, 2 do
-			P(
-				"Wheel",
-				Vector3.new(1.6, 3.6, 3.6),
-				L(side * (halfW - 0.4), -2.2, z) * CFrame.Angles(0, 0, math.pi / 2),
-				C.Black,
-				{
-					shape = Enum.PartType.Cylinder,
-					collide = false,
-					query = false,
-				}
-			)
-		end
-	end
 	-- Headlights and taillights
 	local headlights: { Light } = {}
 	for side = -1, 1, 2 do
-		local lamp = P("Headlamp", Vector3.new(1.4, 0.8, 0.2), L(side * 4.4, 1.6, -halfL - 0.1), C.White, {
+		D("LampHousing", Vector3.new(3.1, 1.3, 0.22), L(side * 4.25, 1.65, -halfL - 0.08), Color3.fromRGB(22, 24, 28))
+		local lamp = P("Headlamp", Vector3.new(0.95, 0.75, 0.2), L(side * 4.75, 1.65, -halfL - 0.15), C.White, {
 			material = Enum.Material.Neon,
 			collide = false,
 		})
+		D("HighBeam", Vector3.new(0.7, 0.7, 0.2), L(side * 3.6, 1.65, -halfL - 0.15), Color3.fromRGB(205, 210, 215), {
+			shape = Enum.PartType.Cylinder,
+		}).CFrame = L(
+			side * 3.6,
+			1.65,
+			-halfL - 0.15
+		) * CFrame.Angles(0, math.pi / 2, 0)
+		D("Indicator", Vector3.new(0.4, 0.75, 0.2), L(side * 5.55, 1.65, -halfL - 0.15), Color3.fromRGB(255, 150, 30), {
+			material = Enum.Material.Neon,
+		})
+		D("DRL", Vector3.new(2.6, 0.1, 0.12), L(side * 4.25, 0.92, -halfL - 0.12), Color3.fromRGB(235, 240, 255), {
+			material = Enum.Material.Neon,
+		})
+		-- Rear cluster: brake/tail, amber indicator, white reversing lamp.
+		D("TailHousing", Vector3.new(1.45, 3.5, 0.22), L(side * 4.95, 2.75, halfL + 0.08), Color3.fromRGB(22, 24, 28))
+		D(
+			"RearIndicator",
+			Vector3.new(1.05, 0.8, 0.2),
+			L(side * 4.95, 2.45, halfL + 0.14),
+			Color3.fromRGB(255, 150, 30),
+			{
+				material = Enum.Material.Neon,
+			}
+		)
+		D("ReverseLamp", Vector3.new(1.05, 0.7, 0.2), L(side * 4.95, 1.45, halfL + 0.14), Color3.fromRGB(225, 225, 220))
 		local beam = Build.light(lamp, "Spot", Color3.fromRGB(255, 240, 210), 3, 90, true);
 		(beam :: SpotLight).Face = Enum.NormalId.Front;
 		(beam :: SpotLight).Angle = 55
 		table.insert(headlights, beam)
-		P("Taillamp", Vector3.new(1.2, 1, 0.2), L(side * 4.6, 2, halfL + 0.1), C.Red, {
+		P("Taillamp", Vector3.new(1.05, 1.2, 0.2), L(side * 4.95, 3.7, halfL + 0.14), C.Red, {
 			material = Enum.Material.Neon,
 			collide = false,
 		})
@@ -384,6 +502,53 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 	)
 	steering.Size = Vector3.new(0.2, 1.9, 1.9)
 	local driverModel = makeDriver(model, L(-3.4, 0, -25.2))
+	-- Cab: seat shell, steering column, instrument binnacle with lit gauges, ticket
+	-- machine, sun visor and a chrome frame round the partition.
+	D(
+		"DriverSeatBack",
+		Vector3.new(2.4, 3.2, 0.5),
+		L(-3.4, 3.3, -23.95) * CFrame.Angles(math.rad(-10), 0, 0),
+		Color3.fromRGB(30, 32, 38),
+		{
+			material = Enum.Material.Fabric,
+		}
+	)
+	D("DriverSeatPost", Vector3.new(0.5, 0.9, 0.5), L(-3.4, 0.45, -25.2), TRIM_GREY, { material = Enum.Material.Metal })
+	D("SteeringColumn", Vector3.new(0.35, 0.35, 1.8), L(-3.4, 3.6, -26.7) * CFrame.Angles(math.rad(-35), 0, 0), trim)
+	D("Binnacle", Vector3.new(3.2, 1.1, 0.9), L(-3.4, 4.55, -27.05) * CFrame.Angles(math.rad(-20), 0, 0), trim)
+	for i, color in { Color3.fromRGB(120, 220, 255), Color3.fromRGB(255, 190, 80), Color3.fromRGB(120, 255, 160) } do
+		D(
+			"Gauge",
+			Vector3.new(0.06, 0.6, 0.6),
+			L(-3.4 + (i - 2) * 0.9, 4.65, -26.6) * CFrame.Angles(math.rad(-20), math.pi / 2, 0),
+			color,
+			{ shape = Enum.PartType.Cylinder, material = Enum.Material.Neon, transparency = 0.25 }
+		)
+	end
+	D(
+		"TicketMachine",
+		Vector3.new(1.1, 1.3, 0.9),
+		L(-1.3, 4.0, -25.6),
+		Color3.fromRGB(70, 72, 78),
+		{ material = Enum.Material.Metal }
+	)
+	D("TicketScreen", Vector3.new(0.8, 0.5, 0.05), L(-1.3, 4.3, -25.14), Color3.fromRGB(80, 200, 160), {
+		material = Enum.Material.Neon,
+		transparency = 0.2,
+	})
+	D(
+		"SunVisor",
+		Vector3.new(4.6, 0.12, 1.6),
+		L(-3.2, 9.0, -27.2) * CFrame.Angles(math.rad(15), 0, 0),
+		Color3.fromRGB(40, 44, 50),
+		{
+			transparency = 0.2,
+		}
+	)
+	for _, x in { -0.6, -6 + 0.15 } do
+		D("PartitionPost", Vector3.new(0.18, 8.2, 0.18), L(x, 4.6, -23.4), CHROME, { material = Enum.Material.Metal })
+	end
+	D("PartitionRail", Vector3.new(5.6, 0.18, 0.18), L(-3.3, 8.7, -23.4), CHROME, { material = Enum.Material.Metal })
 
 	-- Mirror: the wide interior mirror above the windshield, facing the riders.
 	local mirror = P(
@@ -473,6 +638,46 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 			material = Enum.Material.Fabric,
 		})
 		back.Name = "SeatBack"
+		-- Moulded plastic shell: under the cushion, behind the backrest, a rolled top.
+		D("SeatShell", Vector3.new(1.75, 0.3, 1.95), cf * CFrame.new(0, -0.42, 0.02), SHELL)
+		D("BackShell", Vector3.new(1.75, 2.5, 0.14), cf * CFrame.new(0, 1.3, 1.06), SHELL)
+		D("HeadRoll", Vector3.new(1.75, 0.5, 0.5), cf * CFrame.new(0, 2.55, 0.92), SHELL, {
+			shape = Enum.PartType.Cylinder,
+		})
+		D("SeatTrim", Vector3.new(1.62, 0.12, 0.12), cf * CFrame.new(0, 0.3, -0.86), Color3.fromRGB(34, 40, 64), {
+			material = Enum.Material.Fabric,
+		})
+		-- Aisle seats get a grab handle on top and a chrome leg; window seats hang off the wall.
+		local localPos = at:PointToObjectSpace(cf.Position)
+		local x = localPos.X
+		local inward = if x > 0 then -1 else 1
+		if math.abs(x) < 4 then
+			D("GrabHandle", Vector3.new(0.8, 0.16, 0.16), cf * CFrame.new(inward * 0.35, 2.95, 1.0), CHROME, {
+				shape = Enum.PartType.Cylinder,
+				material = Enum.Material.Metal,
+			})
+			for _, dx in { -0.05, 0.75 } do
+				D("GrabPost", Vector3.new(0.12, 0.3, 0.12), cf * CFrame.new(inward * dx, 2.8, 1.0), CHROME, {
+					material = Enum.Material.Metal,
+				})
+			end
+			-- From the shell to the floor (or to the raised rear step under the back bench).
+			local stand = if localPos.Y > 2 then 1 else 0
+			local legLen = math.max(0.4, localPos.Y - 0.57 - stand)
+			D(
+				"SeatLeg",
+				Vector3.new(0.22, legLen, 0.22),
+				cf * CFrame.new(inward * 0.6, -0.57 - legLen / 2, 0),
+				CHROME,
+				{
+					material = Enum.Material.Metal,
+				}
+			)
+		else
+			D("WallBracket", Vector3.new(0.9, 0.3, 1.2), cf * CFrame.new(-inward * 0.9, -0.5, 0), TRIM_GREY, {
+				material = Enum.Material.Metal,
+			})
+		end
 		table.insert(seats, s)
 		return s
 	end
@@ -650,7 +855,7 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		for _, x in { -2.3, 2.3 } do
 			P(
 				"Pole",
-				Vector3.new(0.25, BusBuilder.Height, 0.25),
+				Vector3.new(BusBuilder.Height, 0.25, 0.25),
 				L(x, BusBuilder.Height / 2, z),
 				Color3.fromRGB(220, 200, 60),
 				{
@@ -666,20 +871,6 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		end
 	end
 
-	-- Detail: shapes that make it read as a real transit bus. All decoration is massless,
-	-- uncollidable and unqueryable so it never changes how the bus drives or what rays hit.
-	local function D(name: string, size: Vector3, cf: CFrame, color: Color3, props: { [string]: any }?): Part
-		local opts: { [string]: any } = { collide = false, query = false }
-		if props then
-			for k, v in props do
-				opts[k] = v
-			end
-		end
-		local part = P(name, size, cf, color, opts)
-		part.Massless = true
-		return part
-	end
-	local trim = Color3.fromRGB(26, 28, 32)
 	local chrome = Color3.fromRGB(178, 182, 186)
 	local skirt = Color3.fromRGB(58, 62, 68)
 	local alongZ = CFrame.Angles(0, math.rad(90), 0)
@@ -740,14 +931,14 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		local len = run.z1 - run.z0
 		local zc = (run.z0 + run.z1) / 2
 		local x = run.side * (halfW + 0.03)
-		D("SealLow", Vector3.new(0.12, 0.25, len), L(x, 4.0, zc), trim)
-		D("SealHigh", Vector3.new(0.12, 0.25, len), L(x, 9.0, zc), trim)
+		D("SealLow", Vector3.new(0.14, 0.4, len), L(x, 4.0, zc), trim)
+		D("SealHigh", Vector3.new(0.14, 0.4, len), L(x, 9.0, zc), trim)
 		D("Skirt", Vector3.new(0.12, 1.3, len), L(x, 0.65, zc), skirt, { material = Enum.Material.Metal })
 		if run.windows then
 			local from = math.max(run.z0, -23.5)
 			local z = from + 4.6
 			while z < run.z1 - 1 do
-				D("Pillar", Vector3.new(0.14, 5, 0.45), L(x, 6.5, z), trim)
+				D("Pillar", Vector3.new(0.14, 5, 0.6), L(x, 6.5, z), trim)
 				z += 4.6
 			end
 		end
@@ -778,33 +969,136 @@ function BusBuilder.build(parent: Instance, at: CFrame, livery: Color3?): BusRef
 		unit.Massless = true
 		unitLabel.Font = Enum.Font.GothamBlack
 	end
-	-- Wheels: hubs, arches and mud flaps.
-	for _, z in { -18, 18 } do
+	-- Wheels: tyre, rim, hub and lug nuts, sitting on the road (HoverHeight 2.6 below the
+	-- floor), in dark wheel wells, with valance panels between them and humps inside.
+	local hover = 2.6
+	local tyreR = 1.75
+	local wheelY = -hover + tyreR
+	local axles = { -17, 15 }
+	local tyre = Color3.fromRGB(24, 24, 26)
+	for _, z in axles do
 		for _, side in { -1, 1 } do
+			local face = side * halfW
+			D("Tyre", Vector3.new(1.2, tyreR * 2, tyreR * 2), L(face - side * 0.4, wheelY, z), tyre, {
+				shape = Enum.PartType.Cylinder,
+				material = Enum.Material.Rubber,
+			})
 			D(
-				"Hub",
-				Vector3.new(0.3, 2.1, 2.1),
-				L(side * (halfW + 0.45), -2.2, z) * CFrame.Angles(0, 0, math.pi / 2),
-				chrome,
+				"TyreWall",
+				Vector3.new(0.06, tyreR * 2 - 0.3, tyreR * 2 - 0.3),
+				L(face + side * 0.21, wheelY, z),
+				tyre:Lerp(C.White, 0.06),
 				{
 					shape = Enum.PartType.Cylinder,
+					material = Enum.Material.Rubber,
+				}
+			)
+			D("Rim", Vector3.new(0.1, 2.2, 2.2), L(face + side * 0.23, wheelY, z), CHROME, {
+				shape = Enum.PartType.Cylinder,
+				material = Enum.Material.Metal,
+			})
+			D("RimDish", Vector3.new(0.06, 1.6, 1.6), L(face + side * 0.27, wheelY, z), Color3.fromRGB(120, 124, 128), {
+				shape = Enum.PartType.Cylinder,
+				material = Enum.Material.Metal,
+			})
+			D("Hub", Vector3.new(0.22, 0.8, 0.8), L(face + side * 0.34, wheelY, z), trim, {
+				shape = Enum.PartType.Cylinder,
+				material = Enum.Material.Metal,
+			})
+			for i = 0, 7 do
+				local a = i * math.pi / 4
+				D(
+					"LugNut",
+					Vector3.new(0.12, 0.16, 0.16),
+					L(face + side * 0.32, wheelY + math.cos(a) * 0.62, z + math.sin(a) * 0.62),
+					CHROME,
+					{ shape = Enum.PartType.Cylinder, material = Enum.Material.Metal }
+				)
+			end
+			-- Dark well behind the tyre and a rubber arch trim around it.
+			D("WheelWell", Vector3.new(0.04, 4.6, 4.6), L(face + side * 0.12, wheelY, z), Color3.fromRGB(14, 14, 16), {
+				shape = Enum.PartType.Cylinder,
+			})
+			for step = 0, 12 do
+				local a = math.rad(step * 15)
+				D(
+					"ArchTrim",
+					Vector3.new(0.14, 0.3, 0.66),
+					L(face + side * 0.16, wheelY + math.sin(a) * 2.38, z + math.cos(a) * 2.38)
+						* CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.new(0, math.sin(a), math.cos(a))),
+					trim,
+					{ material = Enum.Material.Rubber }
+				)
+			end
+			D("MudFlap", Vector3.new(1.3, 1.5, 0.1), L(face - side * 0.65, -hover + 0.95, z + 2.6), trim, {
+				material = Enum.Material.Rubber,
+			})
+			-- The wheel hump inside, under the seats.
+			D("WheelHump", Vector3.new(1.5, 0.7, 4.4), L(side * (halfW - 1.25), 0.35, z), TRIM_GREY, {
+				material = Enum.Material.Metal,
+			})
+		end
+	end
+	-- Valance: body panels below the floor line, broken at the wheel wells.
+	local valanceColor = body:Lerp(trim, 0.55)
+	local edges = { -halfL, axles[1] - 2.4, axles[1] + 2.4, axles[2] - 2.4, axles[2] + 2.4, halfL }
+	for i = 1, #edges - 1, 2 do
+		local z0, z1 = edges[i], edges[i + 1]
+		for _, side in { -1, 1 } do
+			D(
+				"Valance",
+				Vector3.new(0.2, 1.7, z1 - z0),
+				L(side * (halfW - 0.1), -0.85, (z0 + z1) / 2),
+				valanceColor,
+				{ material = Enum.Material.Metal }
+			)
+		end
+	end
+	for _, z in { -halfL + 0.1, halfL - 0.1 } do
+		D("ValanceEnd", Vector3.new(W, 1.7, 0.2), L(0, -0.85, z), valanceColor, { material = Enum.Material.Metal })
+	end
+	-- Inside: hanging straps on the grab rails, stop buttons on the poles, pole brackets,
+	-- a ceiling duct between the light rows and diffusers over the tubes.
+	for _, x in { -3.1, 3.1 } do
+		for z = -19, 23, 3 do
+			D("Strap", Vector3.new(0.08, 0.8, 0.22), L(x, BusBuilder.Height - 1.55, z), Color3.fromRGB(40, 40, 44))
+			D(
+				"StrapHandle",
+				Vector3.new(0.12, 0.42, 0.5),
+				L(x, BusBuilder.Height - 2.1, z),
+				Color3.fromRGB(225, 225, 220)
+			)
+		end
+	end
+	for _, z in { -17, -8, 5, 13, 21 } do
+		for _, x in { -2.3, 2.3 } do
+			D(
+				"PoleBracket",
+				Vector3.new(0.85, 0.18, 0.18),
+				L(x + (if x > 0 then 0.4 else -0.4), BusBuilder.Height - 1.1, z),
+				CHROME,
+				{
 					material = Enum.Material.Metal,
 				}
 			)
-			D(
-				"HubCap",
-				Vector3.new(0.35, 0.8, 0.8),
-				L(side * (halfW + 0.5), -2.2, z) * CFrame.Angles(0, 0, math.pi / 2),
-				trim,
-				{
-					shape = Enum.PartType.Cylinder,
-				}
-			)
-			D("Arch", Vector3.new(0.35, 0.6, 5.4), L(side * (halfW + 0.12), -0.7, z), trim)
-			D("MudFlap", Vector3.new(0.1, 1.6, 1.4), L(side * (halfW - 0.3), -2.2, z + 2.6), trim, {
-				material = Enum.Material.Rubber,
+			D("StopButton", Vector3.new(0.34, 0.42, 0.34), L(x, 4.8, z), Color3.fromRGB(200, 40, 40), {
+				material = Enum.Material.SmoothPlastic,
+			})
+			D("StopButtonCap", Vector3.new(0.18, 0.18, 0.36), L(x, 4.85, z), Color3.fromRGB(255, 70, 60), {
+				material = Enum.Material.Neon,
 			})
 		end
+	end
+	D("CeilingDuct", Vector3.new(2.6, 0.45, LEN - 8), L(0, BusBuilder.Height - 0.42, 2), LINING_HIGH:Lerp(C.White, 0.3))
+	for _, tube in lightTubes do
+		D("Diffuser", Vector3.new(0.95, 0.4, 4.8), tube.CFrame * CFrame.new(0, -0.05, 0), C.White, {
+			transparency = 0.55,
+			material = Enum.Material.SmoothPlastic,
+		})
+	end
+	-- Yellow nosing at both doorways.
+	for _, zc in { BusBuilder.FrontDoorZ, BusBuilder.MiddleDoorZ } do
+		D("DoorEdge", Vector3.new(0.5, 0.06, BusBuilder.DoorWidth), L(halfW - 0.4, 0.03, zc), POLE_YELLOW)
 	end
 	-- Front end: bumper, grille, wipers, mirrors.
 	D(
