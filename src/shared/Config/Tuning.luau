@@ -161,6 +161,20 @@ Tuning.Noise = {
 	SampleHz = 4,
 }
 
+-- Local scares that build with the tier and Dread (TensionController).
+Tuning.Tension = {
+	TierBase = { 0.15, 0.35, 0.55, 0.75 },
+	FirstAfter = 45, -- seconds into a run before the first one
+	GapMax = 75, -- seconds between scares at the lowest tension
+	GapMin = 24, -- and at the highest
+	FigureLife = 14,
+	LightOutSeconds = 20,
+	HandprintLife = 24,
+	DriverWatchCone = 28, -- degrees: inside this the Driver faces the road
+	DriverMaxTurn = 55, -- degrees the Driver's head turns toward the cabin, at most
+	DriverTurnRate = 2.2, -- degrees per second while you aren't looking
+}
+
 Tuning.Dread = {
 	Max = 100,
 	NoLight = 2,

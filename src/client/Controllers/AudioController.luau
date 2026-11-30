@@ -95,17 +95,34 @@ local function caption(def: any, key: string, pos: Vector3?)
 	end
 end
 
+-- Until real ids are pasted into Config.Audio, a few keys borrow the sounds that ship
+-- with every Roblox client, slowed down so they read as something else.
+local BUILTIN: { [string]: { id: string, speed: number } } = {
+	Footsteps = { id = "rbxasset://sounds/action_footsteps_plastic.mp3", speed = 0.72 },
+	WetSteps = { id = "rbxasset://sounds/action_footsteps_plastic.mp3", speed = 0.6 },
+	Splash = { id = "rbxasset://sounds/impact_water.mp3", speed = 0.8 },
+	Bubbles = { id = "rbxasset://sounds/action_swim.mp3", speed = 0.55 },
+}
+
 local function make(key: string, parent: Instance, looped: boolean?): Sound?
 	local def = Config.Audio[key]
 	if not def then
 		return nil
 	end
-	if def.id == "" then
-		return nil
+	local id = def.id
+	local speed = 1
+	if id == "" then
+		local builtin = BUILTIN[key]
+		if not builtin then
+			return nil
+		end
+		id = builtin.id
+		speed = builtin.speed
 	end
 	local s = Instance.new("Sound")
 	s.Name = key
-	s.SoundId = def.id
+	s.SoundId = id
+	s.PlaybackSpeed = speed
 	s.Volume = def.volume * (if SCARES[key] and Settings.get("reduceScares") then 0.35 else 1)
 	s.Looped = looped == true or def.looped == true
 	s.SoundGroup = groupFor(parent, key)
