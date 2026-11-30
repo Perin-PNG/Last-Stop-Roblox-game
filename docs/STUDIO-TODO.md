@@ -104,3 +104,23 @@ device. Tick them off as you go. Newest milestone at the bottom.
 - [ ] **Voice chat volume** in Settings works when voice runs through the audio API
       (Game Settings > Communication > "Use audio API").
 - [ ] **Pings** each have their own marker shape now (round, square, diamond and so on).
+
+## Polish pass (Nov 30): please test these in Studio
+
+Open the debug panel (F8 in Studio) for the two new test buttons.
+
+- [ ] **Recovery bay.** Debug panel > "Knock me down (test the bay)". A friend (or you, in
+      a two-player test) carries you to the bay; you should recover there.
+- [ ] **The Driver throws you off.** Debug panel > "Driver throws me off next stop". At the
+      next stop the Driver stands up, walks down the aisle, lifts you by the collar,
+      carries you to the nearer door and throws you out. You go limp (ragdoll), the camera
+      stays low by your body and you watch the bus pull away, then you get up. Things to
+      check: the Driver's walk lines up with the aisle, you land outside the bus (not in
+      the door), you don't die when you go limp, and everyone else sees the same thing.
+- [ ] **Buttons and menus.** Buttons now look like raised keys (a lip that presses in,
+      a hover sheen, a gamepad ring). The menu opens with an ease-in over a dim backdrop.
+- [ ] **Items.** Every item has its own model (flashlight, fuel can, medkit, radio and so
+      on) on the ground, in your hand and when thrown, and the hotbar shows a 3D icon.
+      Check the item in your hand sits in the hand and nothing floats.
+- [ ] **Buildings and props.** Windows down every side, gutters, ladders, AC units; books
+      as separate spines, beds with blankets, forked trees, a dressed Gas & Go.
