@@ -31,10 +31,13 @@ Tuning.Bus = {
 	Accel = 9, -- studs/s^2 when speeding up
 	Brake = 11, -- studs/s^2 comfortable braking
 	HoverHeight = 2.6, -- floor height above the road surface
-	AlignResponsiveness = 60,
-	AlignMaxForce = 1e9,
-	AlignMaxTorque = 1e9,
-	AlignRigid = false,
+	-- Network smoothing for the moving bus (see BusService and BusController).
+	PoseRate = 30, -- bus poses per second sent to clients
+	RiderPoseRate = 15, -- rider positions per second, each way
+	LeadMax = 0.25, -- most seconds a client draws the bus ahead of the last pose it heard
+	CorrectionRate = 8, -- how fast a client eases out a prediction error (per second)
+	RemoteRiderDelay = 0.12, -- seconds other riders are drawn behind, to smooth them
+	CameraTurnsWithBus = true, -- your view turns with the bus on curves
 	LaneOffset = 9, -- bus lane centre is this far right of the road centre
 	DoorOpenTime = 0.7,
 	CordCloseDelay = 3, -- seconds after the second pull before the doors close

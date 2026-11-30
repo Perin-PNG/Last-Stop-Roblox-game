@@ -432,16 +432,15 @@ local function busPart(name: string, size: Vector3, offset: CFrame, color: Color
 		cf = refs.root.CFrame * CFrame.new(0, 0.5, 0) * offset,
 		color = color,
 		collide = false,
-		anchored = refs.root.Anchored,
+		anchored = false,
 		group = "Bus",
 	})
 	p.Massless = true
-	if not refs.root.Anchored then
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = refs.root
-		weld.Part1 = p
-		weld.Parent = p
-	end
+	-- Welded, so it rides along on every client's copy of the moving bus.
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = refs.root
+	weld.Part1 = p
+	weld.Parent = p
 	return p
 end
 

@@ -30,11 +30,14 @@ local REMOTES: { [string]: { kind: "Event" | "Unreliable", rate: number, burst: 
 	Lobby = { kind = "Event", rate = 1, burst = 3 },
 	Tutorial = { kind = "Event", rate = 2, burst = 4 },
 	Drive = { kind = "Unreliable", rate = 14, burst = 16 }, -- finale: throttle and steer
+	RiderPose = { kind = "Unreliable", rate = 20, burst = 30 }, -- where I stand in the bus
 	Debug = { kind = "Event", rate = 5, burst = 10 }, -- Studio only
 	-- server -> client
 	Notify = { kind = "Event", rate = 0, burst = 0 },
 	Hallucinate = { kind = "Event", rate = 0, burst = 0 },
 	PingShown = { kind = "Event", rate = 0, burst = 0 },
+	BusPose = { kind = "Unreliable", rate = 0, burst = 0 }, -- the moving bus, 30 times a second
+	RiderPoses = { kind = "Unreliable", rate = 0, burst = 0 }, -- where everyone stands in the bus
 }
 
 local FOLDER_NAME = "Remotes"

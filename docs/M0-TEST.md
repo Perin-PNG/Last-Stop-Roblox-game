@@ -44,9 +44,15 @@ Open `src/shared/Config/Tuning.luau` and change `Tuning.Bus.Mode = "Physics"` to
 `"Stationary"`. The bus then stays still while the road scrolls past the windows, and each
 stop appears beside it after a short fade. Things to try first, in Tuning.Bus:
 
-- `AlignResponsiveness` (60): higher is stiffer.
-- `AlignRigid` (false): true makes the bus follow its target exactly.
+- `CameraTurnsWithBus` (true): false keeps your view still while the bus turns under you.
+- `CorrectionRate` (8): how fast your copy of the bus eases out a prediction error.
+- `LeadMax` (0.25): the most seconds your copy of the bus is drawn ahead of the server.
 - `CruiseSpeed` (58): the plan allows 50 to 70.
+
+How riding works now: the server moves the bus and sends where it is 30 times a second.
+Your game draws the bus a little ahead and moves you with it by exactly the same amount
+every frame, so to your character the floor never moves. Jumping, landing and walking
+around curves should feel like standing in a room.
 
 ## What to send Claude
 

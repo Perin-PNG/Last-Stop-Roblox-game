@@ -2,9 +2,15 @@
 -- Unit 9: spawns the bus, drives it along ChunkService.path, pulls in at stops, works the
 -- doors and lights, and answers "who is aboard".
 --
--- Physics mode (default): the bus is an unanchored, server-owned assembly. Every physics
--- step an AlignPosition and AlignOrientation (OneAttachment mode) pull it to a target
--- CFrame sampled from the path, so riders stand on a floor that really moves.
+-- Physics mode (default): the bus really drives the road. Its floor is an anchored root
+-- that the server moves to a CFrame sampled from the path every step (everything else is
+-- welded to it). The server sends that pose to every client ("BusPose"), and each client
+-- predicts the bus a little ahead of the last pose it heard and moves its own copy, plus
+-- its own character, by exactly the same amount every frame (BusController). Riders walk
+-- and jump on a floor that, as far as their physics can tell, stands still: no friction
+-- tricks, no velocity to lose mid-air. Each client also reports where its character is in
+-- the bus ("RiderPose") so the others can draw it in the right seat, and so "aboard"
+-- checks never depend on network lag.
 --
 -- Stationary mode (the fallback, Tuning.Bus.Mode = "Stationary"): the bus stays anchored at
 -- the ride spot while each client scrolls scenery past the windows. At each stop the bus,
@@ -59,10 +65,10 @@ BusService.RideSpot = CFrame.new(0, 0, 9000) -- Stationary: road centre frame th
 local Chunks: any
 local World: any
 local RunState: Folder
-local alignPos: AlignPosition?
-local alignOri: AlignOrientation?
+-- Riders' own report of where they stand in the bus: { rel = CFrame (to the root), at = clock }.
+local riders: { [Player]: { rel: CFrame, at: number } } = {}
+local RIDER_FRESH = 0.6
 local stepConn: RBXScriptConnection?
-local seatConns: { RBXScriptConnection } = {}
 local doorBase: { [Weld]: CFrame } = {}
 
 local function smooth(t: number): number
@@ -101,7 +107,62 @@ end
 function BusService.isAboard(player: Player): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return root ~= nil and BusService.isInside(root.Position)
+	if not root then
+		return false
+	end
+	-- While the bus drives, trust where the rider says it stands in the bus (its own
+	-- character is its own to move anyway), as long as the server sees it near the bus.
+	local refs = BusService.refs
+	local report = riders[player]
+	if
+		refs
+		and BusService.mode == "Physics"
+		and report
+		and os.clock() - report.at < RIDER_FRESH
+		and (root.Position - refs.root.Position).Magnitude < 60
+	then
+		return BusService.isInside((refs.root.CFrame * report.rel).Position)
+	end
+	return BusService.isInside(root.Position)
+end
+
+-- Where a rider's character is, as the server's bus sees it. While the bus drives this
+-- uses the rider's own report, which is free of network lag.
+function BusService.riderCFrame(player: Player): CFrame?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local refs = BusService.refs
+	local report = riders[player]
+	if refs and BusService.mode == "Physics" and report and os.clock() - report.at < RIDER_FRESH then
+		local cf = refs.root.CFrame * report.rel
+		if (cf.Position - root.Position).Magnitude < 60 then
+			return cf
+		end
+	end
+	return root.CFrame
+end
+
+-- Make a loose part ride along inside the bus (dropped items, props).
+function BusService.attach(part: BasePart): boolean
+	local refs = BusService.refs
+	if not refs or not BusService.isInside(part.Position) then
+		return false
+	end
+	part.Parent = refs.model
+	for _, d in part:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.Massless = true
+			Build.weld(refs.root, d)
+		end
+	end
+	part.Anchored = false
+	part.Massless = true
+	Build.weld(refs.root, part)
+	return true
 end
 
 function BusService.playersAboard(): { Player }
@@ -114,65 +175,51 @@ function BusService.playersAboard(): { Player }
 	return out
 end
 
-local function reassertOwner()
-	local refs = BusService.refs
-	if refs and BusService.mode == "Physics" and not refs.root.Anchored then
-		pcall(function()
-			refs.root:SetNetworkOwner(nil)
-		end)
-	end
-end
-
-local function watchSeats(refs: BusBuilder.BusRefs)
-	for _, c in seatConns do
-		c:Disconnect()
-	end
-	table.clear(seatConns)
-	local all: { Seat | VehicleSeat } = table.clone(refs.seats) :: any
-	table.insert(all, refs.driverSeat)
-	for _, seat in all do
-		table.insert(
-			seatConns,
-			seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-				task.defer(reassertOwner)
-			end)
-		)
-	end
-end
+-- Motion the clients extrapolate from. Recomputed every physics step.
+local motion = {
+	gen = 0, -- bumped on every spawn, so clients never smooth across a respawn
+	cf = CFrame.identity,
+	vel = Vector3.zero,
+	angVel = Vector3.zero,
+	hasLast = false,
+}
+local poseAccum = 0
 
 local function setupPhysics(refs: BusBuilder.BusRefs)
 	Build.setAnchored(refs.model, false)
-	refs.root.Anchored = false
-	local a = Instance.new("Attachment")
-	a.Name = "DriveAttachment"
-	a.Parent = refs.root
+	refs.root.Anchored = true
+	motion.gen += 1
+	motion.cf = refs.root.CFrame
+	motion.vel = Vector3.zero
+	motion.angVel = Vector3.zero
+	motion.hasLast = false
+end
 
-	local ap = Instance.new("AlignPosition")
-	ap.Name = "Drive"
-	ap.Mode = Enum.PositionAlignmentMode.OneAttachment
-	ap.Attachment0 = a
-	ap.MaxForce = Tuning.AlignMaxForce
-	ap.MaxVelocity = math.huge
-	ap.Responsiveness = Tuning.AlignResponsiveness
-	ap.RigidityEnabled = Tuning.AlignRigid
-	ap.Position = refs.root.Position
-	ap.Parent = refs.root
-	alignPos = ap
+-- Move the anchored bus to `goal` and work out how fast it is going.
+local function moveTo(refs: BusBuilder.BusRefs, goal: CFrame, dt: number)
+	if motion.hasLast and dt > 0 then
+		local last = motion.cf
+		motion.vel = (goal.Position - last.Position) / dt
+		local axis, angle = (last.Rotation:Inverse() * goal.Rotation):ToAxisAngle()
+		if angle > 1e-5 and axis.Magnitude > 0.5 then
+			motion.angVel = last:VectorToWorldSpace(axis.Unit) * (angle / dt)
+		else
+			motion.angVel = Vector3.zero
+		end
+	end
+	motion.cf = goal
+	motion.hasLast = true
+	refs.root.CFrame = goal
+end
 
-	local ao = Instance.new("AlignOrientation")
-	ao.Name = "Steer"
-	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	ao.Attachment0 = a
-	ao.MaxTorque = Tuning.AlignMaxTorque
-	ao.MaxAngularVelocity = math.huge
-	ao.Responsiveness = Tuning.AlignResponsiveness
-	ao.RigidityEnabled = Tuning.AlignRigid
-	ao.CFrame = refs.root.CFrame
-	ao.Parent = refs.root
-	alignOri = ao
-
-	reassertOwner()
-	watchSeats(refs)
+local function sendPose(dt: number)
+	poseAccum += dt
+	if poseAccum < 1 / Tuning.PoseRate then
+		return
+	end
+	poseAccum = 0
+	Net.unreliable("BusPose")
+		:FireAllClients(motion.gen, workspace:GetServerTimeNow(), motion.cf, motion.vel, motion.angVel)
 end
 
 -- Build the bus at distance s along the current path.
@@ -222,8 +269,7 @@ function BusService.despawn()
 		BusService.refs.model:Destroy()
 		BusService.refs = nil :: any
 	end
-	alignPos = nil
-	alignOri = nil
+	motion.hasLast = false
 end
 
 -- Doors. Leaves slide outward along the side wall, then stop colliding.
@@ -316,11 +362,27 @@ function BusService.stall(on: boolean)
 end
 
 function BusService.velocity(): Vector3
-	local refs = BusService.refs
-	if refs and not refs.root.Anchored then
-		return refs.root.AssemblyLinearVelocity
+	if BusService.refs and BusService.mode == "Physics" then
+		return motion.vel
 	end
 	return Vector3.zero
+end
+
+-- Put a character in the bus at a world CFrame. In Physics mode the client is told the
+-- spot relative to the bus too, because its own copy of the bus is a little ahead of the
+-- server's.
+function BusService.placeCharacter(character: Model, cf: CFrame)
+	character:PivotTo(cf)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	local refs = BusService.refs
+	local player = Players:GetPlayerFromCharacter(character)
+	if refs and player and BusService.mode == "Physics" then
+		riders[player] = nil
+		Net.notify(player, "BusPlace", { rel = refs.root.CFrame:ToObjectSpace(cf) })
+	end
 end
 
 -- Move every character and NPC aboard by the same offset as the bus (Stationary mode and
@@ -427,17 +489,21 @@ local function manualStep(dt: number)
 	RunState:SetAttribute("BusSpeed", math.floor(BusService.speed + 0.5))
 end
 
+local manualYaw = 0
+
 local function physicsStep(dt: number)
 	local refs = BusService.refs
-	if not refs or not alignPos or not alignOri then
+	if not refs then
 		return
 	end
 	if BusService.state == "Manual" then
 		manualStep(dt)
-		local goal = rootCf(Chunks.path:sample(BusService.s), BusService.lateral)
-			* CFrame.Angles(0, -BusService.manual.steer * 0.06 * math.min(1, BusService.speed / 10), 0)
-		alignPos.Position = goal.Position
-		alignOri.CFrame = goal
+		-- Ease the nose into a turn instead of snapping it.
+		local yaw = -BusService.manual.steer * 0.06 * math.min(1, BusService.speed / 10)
+		manualYaw += (yaw - manualYaw) * math.min(1, dt * 6)
+		local goal = rootCf(Chunks.path:sample(BusService.s), BusService.lateral) * CFrame.Angles(0, manualYaw, 0)
+		moveTo(refs, goal, dt)
+		sendPose(dt)
 		BusService.Stepped:Fire(dt)
 		return
 	end
@@ -481,9 +547,9 @@ local function physicsStep(dt: number)
 		BusService.lateral = lane
 	end
 	local road = path:sample(BusService.s)
-	local goal = rootCf(road, BusService.lateral)
-	alignPos.Position = goal.Position
-	alignOri.CFrame = goal
+	moveTo(refs, rootCf(road, BusService.lateral), dt)
+	RunState:SetAttribute("BusSpeed", math.floor(BusService.speed + 0.5))
+	sendPose(dt)
 	BusService.Stepped:Fire(dt)
 end
 
@@ -546,9 +612,39 @@ function BusService:Start()
 			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 	end)
-	-- Riders: reassert ownership when anyone sits or stands.
-	Players.PlayerRemoving:Connect(function()
-		task.defer(reassertOwner)
+	-- Riders report where they stand in the bus; pass it on so every client draws them in
+	-- the right place on its own copy of the bus.
+	Net.on("RiderPose", function(player: Player, rel: any)
+		if typeof(rel) ~= "CFrame" then
+			Net.drop(player)
+			return
+		end
+		local p = (rel :: CFrame).Position
+		if p.X ~= p.X or p.Y ~= p.Y or p.Z ~= p.Z or p.Magnitude > 80 then
+			return
+		end
+		riders[player] = { rel = rel :: CFrame, at = os.clock() }
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		riders[player] = nil
+	end)
+	local relayAccum = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		relayAccum += dt
+		if relayAccum < 1 / Tuning.RiderPoseRate or BusService.mode ~= "Physics" or not BusService.refs then
+			return
+		end
+		relayAccum = 0
+		local list: { { any } } = {}
+		local clock = os.clock()
+		for player, report in riders do
+			if clock - report.at < RIDER_FRESH and player.Parent then
+				table.insert(list, { player :: any, report.rel :: any })
+			end
+		end
+		if #list > 0 then
+			Net.unreliable("RiderPoses"):FireAllClients(workspace:GetServerTimeNow(), list)
+		end
 	end)
 	Log.info("Bus", "Ready, mode", Tuning.Mode)
 end

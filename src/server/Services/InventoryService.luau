@@ -48,6 +48,7 @@ local worldItems: { [BasePart]: string } = {}
 local World: any
 local PlayerState: any
 local Noise: any
+local Bus: any
 
 local function newInv(): Inv
 	return {
@@ -402,6 +403,10 @@ function InventoryService.spawnItem(id: string, cf: CFrame, parent: Instance?, a
 		part.Transparency = 0.2
 	end
 	worldItems[part] = id
+	-- Dropped inside the bus: it rides along instead of being left on the road.
+	if Bus and (parent == nil or parent == World.Folders.Items) then
+		Bus.attach(part)
+	end
 	local label = if id == "transfers" and (amount or 1) > 1 then `{amount} transfers` else shown.name
 	local prompt = Build.prompt(part, "Pick up", label, 0, Tuning.PickupRange, "PickUp")
 	prompt.Triggered:Connect(function(player: Player)
@@ -448,7 +453,8 @@ local function dropAt(player: Player, id: string): BasePart?
 	if not root then
 		return nil
 	end
-	local cf = root.CFrame * CFrame.new(0, -2.8, -2)
+	local here = if Bus and Bus.isAboard(player) then Bus.riderCFrame(player) or root.CFrame else root.CFrame
+	local cf = here * CFrame.new(0, -2.8, -2)
 	local part = InventoryService.spawnItem(id, CFrame.new(cf.Position), World.Folders.Items)
 	if Noise and part then
 		Noise.post(part.Position, NoiseTuning.DropRadius, "drop", player)
@@ -642,6 +648,10 @@ local function land(player: Player, id: string, part: BasePart)
 		InventoryService.spawnItem("book", CFrame.new(at - Vector3.new(0, 0.5, 0)))
 	elseif id == "flare" then
 		part.Anchored = true
+		part.AssemblyLinearVelocity = Vector3.zero
+		if Bus then
+			Bus.attach(part)
+		end
 		part.Material = Enum.Material.Neon
 		part.Color = Color3.fromRGB(255, 70, 50)
 		Build.light(part, "Point", Color3.fromRGB(255, 80, 60), 3, Tuning.FlareLightRange, true)
@@ -685,6 +695,36 @@ function InventoryService.throw(player: Player, slot: number, dir: Vector3)
 	end
 	clearAt(i, slot)
 	mirror(player)
+	-- In a moving bus, a throw lands where it was aimed a moment later. A free-flying part
+	-- would be left behind by the bus (it moves at road speed, the throw doesn't).
+	if Bus and Bus.isAboard(player) and Bus.speed > 1 then
+		local riderCf = Bus.riderCFrame(player) or head.CFrame
+		local from = riderCf.Position + Vector3.new(0, 1.5, 0)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { player.Character :: any }
+		local hit = workspace:Raycast(from, dir * 24, params)
+		local at = if hit then hit.Position - dir * 0.6 else from + dir * 24
+		local down = workspace:Raycast(at, Vector3.new(0, -12, 0), params)
+		if down then
+			at = down.Position
+		end
+		local lob = Build.part(World.Folders.Effects, {
+			name = "Thrown_" .. id,
+			size = def.size,
+			cf = CFrame.new(at + Vector3.new(0, def.size.Y / 2, 0)),
+			color = def.color,
+			collide = false,
+			group = "Items",
+		})
+		Bus.attach(lob)
+		task.delay(0.3, function()
+			if lob.Parent then
+				land(player, id, lob)
+			end
+		end)
+		return
+	end
 	local start = head.Position + dir * 2
 	local part = Build.part(World.Folders.Effects, {
 		name = "Thrown_" .. id,
@@ -798,6 +838,7 @@ function InventoryService:Init()
 	World = Registry.get("WorldService")
 	PlayerState = Registry.find("PlayerStateService")
 	Noise = Registry.find("NoiseService")
+	Bus = Registry.find("BusService")
 end
 
 function InventoryService:Start()

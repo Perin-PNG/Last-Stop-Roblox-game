@@ -100,11 +100,7 @@ function RunDirector.placeInBus(character: Model)
 	else
 		cf = refs.root.CFrame * CFrame.new(0, 3.5, math.random(-12, 18))
 	end
-	character:PivotTo(cf)
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
-		root.AssemblyLinearVelocity = Bus.velocity()
-	end
+	Bus.placeCharacter(character, cf)
 end
 
 local function waitFor(seconds: number, token: number, skippable: boolean?, until_: (() -> boolean)?): boolean
