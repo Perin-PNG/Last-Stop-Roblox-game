@@ -66,6 +66,51 @@ local function fadeIn(obj: GuiObject, seconds: number)
 	end
 end
 
+-- The stop-name card: the letters type on with a stutter, a thin rule draws out under
+-- them, and it all fades.
+local cardToken = 0
+local function titleCard(text: string, hold: number)
+	cardToken += 1
+	local token = cardToken
+	-- Space the letters out a little: it reads as a sign, not a caption.
+	stopCard.Text = (string.gsub(text, "(.)", "%1\u{200A}"))
+	stopCard.Visible = true
+	stopCard.TextTransparency = 0
+	stopCard.MaxVisibleGraphemes = 0
+	local rule = stopCard:FindFirstChild("Rule") :: Frame?
+	if not rule then
+		local r = Instance.new("Frame")
+		r.Name = "Rule"
+		r.AnchorPoint = Vector2.new(0.5, 0)
+		r.Position = UDim2.new(0.5, 0, 1, 4)
+		r.BorderSizePixel = 0
+		r.BackgroundColor3 = Colors.Text
+		r.Parent = stopCard
+		rule = r
+	end
+	local line = rule :: Frame
+	line.Size = UDim2.fromOffset(0, 1)
+	line.BackgroundTransparency = 0.4
+	task.spawn(function()
+		local count = utf8.len(stopCard.Text) or #stopCard.Text
+		for i = 1, count do
+			if token ~= cardToken then
+				return
+			end
+			stopCard.MaxVisibleGraphemes = i
+			task.wait(if math.random() < 0.12 then 0.12 else 0.035)
+		end
+		stopCard.MaxVisibleGraphemes = -1
+		TweenService:Create(line, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(220, 1) }):Play()
+		task.wait(hold)
+		if token ~= cardToken then
+			return
+		end
+		TweenService:Create(stopCard, TweenInfo.new(1.2), { TextTransparency = 1 }):Play()
+		TweenService:Create(line, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
+	end)
+end
+
 local toastToken = 0
 function HUDController.toast(text: string, color: Color3?, seconds: number?)
 	toastToken += 1
@@ -816,24 +861,14 @@ function HUDController:Start()
 		end
 	end)
 	Notify.on("RunStarted", function()
-		stopCard.Text = string.upper(Config.Route)
-		fadeIn(stopCard, 1)
-		task.delay(4, function()
-			TweenService:Create(stopCard, TweenInfo.new(1), { TextTransparency = 1 }):Play()
-		end)
+		titleCard(string.upper(Config.Route), 4)
 	end)
 	-- The stop-name card when the doors open somewhere new.
 	State.on("StopName", function(name: any)
 		if type(name) ~= "string" or name == "" then
 			return
 		end
-		stopCard.Text = string.upper(name)
-		fadeIn(stopCard, 0.8)
-		task.delay(3, function()
-			if stopCard.Text == string.upper(name) then
-				TweenService:Create(stopCard, TweenInfo.new(1), { TextTransparency = 1 }):Play()
-			end
-		end)
+		titleCard(string.upper(name), 3)
 	end)
 end
 
