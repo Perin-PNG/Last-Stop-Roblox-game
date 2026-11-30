@@ -156,18 +156,29 @@ local function figureRig(def: any, at: CFrame): (Model, BasePart, number)
 			limb(
 				"Arm",
 				Vector3.new(0.6, 3.6, 0.6),
-				CFrame.new(side * 3.2, 0.3, 0) * CFrame.Angles(0, 0, side * 0.08),
+				CFrame.new(side * 2.6, 0.3, 0) * CFrame.Angles(0, 0, side * 0.08),
 				body,
 				mat
 			)
 			limb(
 				"Hand",
 				Vector3.new(0.5, 0.9, 0.5),
-				CFrame.new(side * 3.35, -1.85, 0),
+				CFrame.new(side * 2.75, -1.85, 0),
 				skin,
 				Enum.Material.SmoothPlastic
 			)
+			-- Fingers a little too long.
+			for k = -1, 1 do
+				limb(
+					"Finger",
+					Vector3.new(0.12, 0.8, 0.12),
+					CFrame.new(side * 2.75 + k * 0.15, -2.6, 0) * CFrame.Angles(0, 0, math.rad(k * 6)),
+					skin,
+					Enum.Material.SmoothPlastic
+				)
+			end
 		end
+		limb("Shoe", Vector3.new(0.85, 0.4, 1.2), CFrame.new(side, -3.0, -0.15), Color3.fromRGB(18, 18, 20))
 		if style == "mannequin" then
 			local joint = limb("Joint", Vector3.new(0.7, 0.7, 0.7), CFrame.new(side * 3.2, 2.1, 0), body, mat)
 			joint.Shape = Enum.PartType.Ball
@@ -183,6 +194,25 @@ local function figureRig(def: any, at: CFrame): (Model, BasePart, number)
 		skin,
 		if style == "scarecrow" then Enum.Material.Fabric else Enum.Material.SmoothPlastic
 	)
+	-- Eyes: dark pits, unless the face is hidden or there's no face to speak of.
+	if style ~= "mannequin" and style ~= "scarecrow" and not def.faceless and def.id ~= "clerk" then
+		for _, side in { -1, 1 } do
+			limb(
+				"EyeSocket",
+				Vector3.new(0.3, 0.22, 0.05),
+				CFrame.new(0.15, 4.05, 0) * CFrame.Angles(0, 0, tilt) * CFrame.new(side * 0.28, 0.15, -0.66),
+				Color3.fromRGB(8, 8, 10),
+				Enum.Material.SmoothPlastic
+			)
+		end
+		limb(
+			"Hair",
+			Vector3.new(1.35, 0.45, 1.35),
+			CFrame.new(0.15, 4.05, 0) * CFrame.Angles(0, 0, tilt) * CFrame.new(0, 0.75, 0.05),
+			Color3.fromRGB(30, 26, 24),
+			mat
+		)
+	end
 	if def.coat then
 		limb("Coat", Vector3.new(2.1, 3.6, 1.15), CFrame.new(0, -0.4, 0), body)
 	end

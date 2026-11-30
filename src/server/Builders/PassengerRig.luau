@@ -79,6 +79,42 @@ local function face(m: Model, head: CFrame, look: Look, s: number)
 		head * CFrame.new(0, -0.32 * s, -0.66 * s),
 		Color3.fromRGB(90, 50, 46)
 	)
+	piece(m, "Nose", Vector3.new(0.16, 0.26, 0.12) * s, head * CFrame.new(0, -0.08 * s, -0.68 * s), look.skin)
+	for _, side in { -1, 1 } do
+		piece(
+			m,
+			"Brow",
+			Vector3.new(0.28, 0.06, 0.05) * s,
+			head * CFrame.new(side * 0.26 * s, 0.3 * s, -0.67 * s) * CFrame.Angles(0, 0, side * math.rad(-6)),
+			HAIR
+		)
+		piece(m, "Ear", Vector3.new(0.12, 0.36, 0.26) * s, head * CFrame.new(side * 0.68 * s, 0, 0.05 * s), look.skin)
+	end
+end
+
+-- Clothes and hair detail shared by both poses: back of the hair, collar, belt, a shirt
+-- front panel in a lighter shade, cuffs and shoes.
+local function dress(m: Model, torso: CFrame, head: CFrame, look: Look, s: number, hasHat: boolean)
+	if not hasHat then
+		piece(m, "HairBack", Vector3.new(1.4, 0.9, 0.35) * s, head * CFrame.new(0, 0.2 * s, 0.55 * s), HAIR)
+	end
+	piece(
+		m,
+		"Collar",
+		Vector3.new(1.3, 0.25, 0.9) * s,
+		torso * CFrame.new(0, 1.25 * s, -0.05 * s),
+		look.shirt:Lerp(Color3.new(1, 1, 1), 0.2),
+		Enum.Material.Fabric
+	)
+	piece(
+		m,
+		"ShirtFront",
+		Vector3.new(0.8, 2.2, 0.05) * s,
+		torso * CFrame.new(0, 0, -0.56 * s),
+		look.shirt:Lerp(Color3.new(1, 1, 1), 0.12),
+		Enum.Material.Fabric
+	)
+	piece(m, "Belt", Vector3.new(2.25, 0.28, 1.15) * s, torso * CFrame.new(0, -1.2 * s, 0), Color3.fromRGB(30, 26, 24))
 end
 
 local function hat(m: Model, head: CFrame, look: Look, s: number)
@@ -194,11 +230,20 @@ function PassengerRig.standing(parent: Instance, name: string, floor: CFrame, lo
 			m,
 			"Arm",
 			Vector3.new(0.8, 2.4, 0.8) * s,
-			floor * CFrame.new(side * 3.4 * s, 3.9 * s, 0),
+			floor * CFrame.new(side * 3.0 * s, 3.9 * s, 0),
 			look.shirt,
 			Enum.Material.Fabric
 		)
-		piece(m, "Hand", Vector3.new(0.7, 0.6, 0.7) * s, floor * CFrame.new(side * 3.4 * s, 2.5 * s, 0), look.skin)
+		piece(m, "Hand", Vector3.new(0.7, 0.6, 0.7) * s, floor * CFrame.new(side * 3.0 * s, 2.5 * s, 0), look.skin)
+		piece(
+			m,
+			"Cuff",
+			Vector3.new(0.85, 0.3, 0.85) * s,
+			floor * CFrame.new(side * 3.0 * s, 2.85 * s, 0),
+			look.shirt:Lerp(Color3.new(0, 0, 0), 0.25),
+			Enum.Material.Fabric
+		)
+		piece(m, "Shoe", Vector3.new(0.95, 0.4, 1.3) * s, floor * CFrame.new(side * s, 0.2 * s, -0.15 * s), DARK)
 	end
 	local torsoCf = floor * CFrame.new(0, 3.9 * s, 0)
 	local torso = piece(m, "Torso", Vector3.new(2.2, 2.6, 1.1) * s, torsoCf, look.shirt, Enum.Material.Fabric)
@@ -208,6 +253,7 @@ function PassengerRig.standing(parent: Instance, name: string, floor: CFrame, lo
 	headMesh(head)
 	face(m, headCf, look, s)
 	hat(m, headCf, look, s)
+	dress(m, torsoCf, headCf, look, s, look.hat ~= nil)
 	propOn(m, look.prop, torsoCf, headCf, floor * CFrame.new(1.6 * s, 0, -0.4 * s), s)
 	shadow(m, floor * CFrame.new(0.6, 0, 0.9), s)
 	m.PrimaryPart = torso
@@ -240,11 +286,12 @@ function PassengerRig.seated(parent: Instance, name: string, seat: BasePart, loo
 			m,
 			"Arm",
 			Vector3.new(0.8, 2.2, 0.8) * s,
-			top * CFrame.new(side * 3.3 * s, 2.0 * s, 0.1 * s) * CFrame.Angles(math.rad(25), 0, 0),
+			top * CFrame.new(side * 3.0 * s, 2.0 * s, 0.1 * s) * CFrame.Angles(math.rad(25), 0, 0),
 			look.shirt,
 			Enum.Material.Fabric
 		)
 		piece(m, "Hand", Vector3.new(0.7, 0.6, 0.7) * s, top * CFrame.new(side * 1.1 * s, 1.1 * s, -1.1 * s), look.skin)
+		piece(m, "Shoe", Vector3.new(0.95, 0.4, 1.3) * s, top * CFrame.new(side * s, -1.6 * s, -1.85 * s), DARK)
 	end
 	local torsoCf = top * CFrame.new(0, 2.2 * s, 0.35 * s)
 	local torso = piece(m, "Torso", Vector3.new(2.2, 2.6, 1.1) * s, torsoCf, look.shirt, Enum.Material.Fabric)
@@ -254,6 +301,7 @@ function PassengerRig.seated(parent: Instance, name: string, seat: BasePart, loo
 	headMesh(head)
 	face(m, headCf, look, s)
 	hat(m, headCf, look, s)
+	dress(m, torsoCf, headCf, look, s, look.hat ~= nil)
 	propOn(m, look.prop, torsoCf, headCf, top * CFrame.new(0, 0.9 * s, -1.3 * s), s)
 	-- The shadow blob sits on the floor below the knees.
 	shadow(m, top * CFrame.new(0, -1.75 * s, -1.2 * s), s)
@@ -309,6 +357,52 @@ function PassengerRig.trueShape(parent: Instance, name: string, floor: CFrame): 
 		)
 		Build.light(eye, "Point", Color3.fromRGB(255, 40, 30), 0.6, 5)
 	end
+	-- Long fingers past the hands, ridges of spine and ribs through the cloth, a jaw that
+	-- hangs a little open.
+	for _, side in { -0.4, 0.4 } do
+		local wrist = floor
+			* CFrame.new(side * 4 * s, 3.4 * s, -0.4 * s)
+			* CFrame.Angles(math.rad(-12), 0, 0)
+			* CFrame.new(0, -2.8 * s, 0)
+		for k = -1, 1 do
+			piece(
+				m,
+				"Finger",
+				Vector3.new(0.12, 1.3, 0.12) * s,
+				wrist * CFrame.new(k * 0.16 * s, -0.6 * s, 0) * CFrame.Angles(0, 0, math.rad(k * 8)),
+				skin,
+				Enum.Material.Slate
+			)
+		end
+	end
+	for k = 0, 4 do
+		piece(
+			m,
+			"Vertebra",
+			Vector3.new(0.3, 0.3, 0.25) * s,
+			floor * CFrame.new(0, (4.2 + k * 0.65) * s, 0.45 * s),
+			skin,
+			Enum.Material.Slate
+		)
+	end
+	for k = 0, 3 do
+		piece(
+			m,
+			"Rib",
+			Vector3.new(1.5, 0.1, 0.08) * s,
+			floor * CFrame.new(0, (5.0 + k * 0.45) * s, -0.42 * s),
+			skin:Lerp(DARK, 0.3),
+			Enum.Material.Slate
+		)
+	end
+	piece(
+		m,
+		"Jaw",
+		Vector3.new(0.7, 0.35, 0.6) * s,
+		headCf * CFrame.new(0, -1.0 * s, -0.15 * s) * CFrame.Angles(math.rad(14), 0, 0),
+		skin,
+		Enum.Material.Slate
+	)
 	m.PrimaryPart = torso
 	return m
 end

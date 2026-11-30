@@ -15,6 +15,6 @@ return function(stage, moduleAt, _target)
 		for i = -20, 20 do
 			table.insert(points, CFrame.new(-14, 0, i * 6))
 		end
-		pcall(Road.surface, stage, points)
+		local ok2, err = pcall(Road.surface, stage, points); if not ok2 then print("road:", err) end
 	end
 end

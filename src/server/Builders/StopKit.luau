@@ -1038,8 +1038,8 @@ function StopKit.figure(
 	end
 	for _, side in { -0.5, 0.5 } do
 		piece("Leg", Vector3.new(0.9, 2.6, 0.9), CFrame.new(side, 1.3, 0), pants, Enum.Material.Fabric)
-		piece("Arm", Vector3.new(0.8, 2.4, 0.8), CFrame.new(side * 3.4, 3.9, 0), shirt, Enum.Material.Fabric)
-		piece("Hand", Vector3.new(0.7, 0.6, 0.7), CFrame.new(side * 3.4, 2.5, 0), skin)
+		piece("Arm", Vector3.new(0.8, 2.4, 0.8), CFrame.new(side * 3.0, 3.9, 0), shirt, Enum.Material.Fabric)
+		piece("Hand", Vector3.new(0.7, 0.6, 0.7), CFrame.new(side * 3.0, 2.5, 0), skin)
 	end
 	local torso = piece("Torso", Vector3.new(2.2, 2.6, 1.1), CFrame.new(0, 3.9, 0), shirt, Enum.Material.Fabric)
 	if o.apron then
@@ -1059,7 +1059,7 @@ function StopKit.figure(
 		piece(
 			"Cuff",
 			Vector3.new(0.85, 0.3, 0.85),
-			CFrame.new(side * 3.4, 2.85, 0),
+			CFrame.new(side * 3.0, 2.85, 0),
 			shirt:Lerp(Color3.new(0, 0, 0), 0.25),
 			Enum.Material.Fabric
 		)
