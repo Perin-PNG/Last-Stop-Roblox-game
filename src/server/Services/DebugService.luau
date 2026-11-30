@@ -59,6 +59,20 @@ function DebugService:Init()
 		Net.notify(player, "HintsSeen", { ids = {} })
 		Net.notify(player, "OfferFirstRide", {})
 	end)
+	DebugService.register("throwme", function(player: Player)
+		local driver = Registry.find("DriverService")
+		if driver then
+			driver.change(-200, "debug", player)
+			driver.ejectNext = player
+			Net.notify(player, "Toast", { text = "The Driver will throw you off at the next stop" })
+		end
+	end)
+	DebugService.register("downme", function(player: Player)
+		local states = Registry.find("PlayerStateService")
+		if states then
+			states.down(player, "debug")
+		end
+	end)
 	DebugService.register("tobus", function(player: Player)
 		local director = Registry.find("RunDirector")
 		if director and player.Character then
