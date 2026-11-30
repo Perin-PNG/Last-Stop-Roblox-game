@@ -3,6 +3,7 @@
 -- on phones; text uses TextScaled with a size constraint.
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 
 local Gui = {}
 
@@ -48,6 +49,23 @@ function Gui.frame(parent: Instance, props: { [string]: any }?): Frame
 			(f :: any)[k] = v
 		end
 	end
+	-- Visible panels get a faint edge and a little shade toward the bottom, so they read as
+	-- objects rather than flat boxes. Only panels in the panel colour; Gui.stroke later
+	-- replaces the edge.
+	if f.BackgroundTransparency < 0.9 and f.BackgroundColor3 == Gui.Colors.Panel then
+		local edge = Instance.new("UIStroke")
+		edge.Name = "Edge"
+		edge.Color = Color3.new(1, 1, 1)
+		edge.Transparency = 0.9
+		edge.Thickness = 1
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Parent = f
+		local shade = Instance.new("UIGradient")
+		shade.Name = "Shade"
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 205))
+		shade.Parent = f
+	end
 	f.Parent = parent
 	return f
 end
@@ -59,6 +77,10 @@ function Gui.corner(parent: Instance, radius: number?)
 end
 
 function Gui.stroke(parent: Instance, color: Color3?, thickness: number?)
+	local edge = parent:FindFirstChild("Edge")
+	if edge then
+		edge:Destroy()
+	end
 	local s = Instance.new("UIStroke")
 	s.Color = color or Color3.fromRGB(70, 70, 80)
 	s.Thickness = thickness or 1
@@ -118,6 +140,41 @@ function Gui.button(parent: Instance, text: string, onClick: () -> (), props: { 
 	pad.PaddingBottom = UDim.new(0, 4)
 	pad.Parent = b
 	Gui.corner(b, 6)
+	-- Feel: a soft edge, a lift on hover and a small press.
+	b.AutoButtonColor = false
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.new(1, 1, 1)
+	edge.Transparency = 0.85
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	-- A lift on hover that leaves BackgroundColor3 to the caller (tabs recolour it).
+	local glow = Instance.new("Frame")
+	glow.Name = "Hover"
+	glow.Size = UDim2.fromScale(1, 1)
+	glow.BackgroundColor3 = Color3.new(1, 1, 1)
+	glow.BackgroundTransparency = 1
+	glow.BorderSizePixel = 0
+	glow.ZIndex = b.ZIndex
+	Gui.corner(glow, 6)
+	glow.Parent = b
+	local quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(glow, quick, { BackgroundTransparency = 0.93 }):Play()
+		TweenService:Create(edge, quick, { Transparency = 0.6 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(glow, quick, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(edge, quick, { Transparency = 0.85 }):Play()
+		TweenService:Create(scale, quick, { Scale = 1 }):Play()
+	end)
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 0.96 }):Play()
+	end)
+	b.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 1 }):Play()
+	end)
 	b.Activated:Connect(onClick)
 	b.Parent = parent
 	return b
