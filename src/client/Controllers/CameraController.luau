@@ -49,13 +49,49 @@ local fov = 70
 CameraController.fovOverride = nil :: number?
 local calibration: ColorCorrectionEffect
 
+-- Feel: a field-of-view kick while sprinting, a dip when you land from a fall that springs
+-- back, and a slight roll into strafes. The dip and roll follow the head bob setting.
+local sprintKick = 0
+local land = 0
+local landVel = 0
+local fallSpeed = 0
+local roll = 0
+local watched: Humanoid? = nil
+local stateConn: RBXScriptConnection? = nil
+
+local function watchLanding(humanoid: Humanoid)
+	if watched == humanoid then
+		return
+	end
+	watched = humanoid
+	if stateConn then
+		stateConn:Disconnect()
+	end
+	stateConn = humanoid.StateChanged:Connect(function(old: Enum.HumanoidStateType, new: Enum.HumanoidStateType)
+		if new == Enum.HumanoidStateType.Landed and old == Enum.HumanoidStateType.Freefall then
+			-- Relative to anything you stand on (the bus floor moves with you).
+			local strength = math.clamp((fallSpeed - 18) / 60, 0, 1)
+			if strength > 0 and wantBob then
+				landVel = -(4 + strength * 14)
+			end
+			fallSpeed = 0
+		end
+	end)
+end
+
 local function step(dt: number)
 	local character = State.character()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
 	end
+	watchLanding(humanoid)
+	local root = humanoid.RootPart
+	if root and humanoid.FloorMaterial == Enum.Material.Air then
+		fallSpeed = math.max(fallSpeed, -root.AssemblyLinearVelocity.Y)
+	end
 	local target = Vector3.zero
+	local kick = 0
 	if wantFirstPerson() then
 		local stance = State.mine("Stance")
 		local moving = humanoid.MoveDirection.Magnitude > 0.1 and humanoid.FloorMaterial ~= Enum.Material.Air
@@ -68,13 +104,39 @@ local function step(dt: number)
 			bob += dt * rate
 			target += Vector3.new(math.cos(bob * 0.5) * amount, math.abs(math.sin(bob)) * amount, 0)
 		end
+		if moving and stance == "Sprint" then
+			kick = 6
+		end
 	end
 	offset = offset:Lerp(target, math.min(1, dt * 10))
-	humanoid.CameraOffset = offset
+	-- Landing spring: critically damped back to zero.
+	local k, damping = 120, 22
+	landVel += (-k * land - damping * landVel) * dt
+	land = math.clamp(land + landVel * dt, -1.2, 0.4)
+	humanoid.CameraOffset = offset + Vector3.new(0, land, 0)
+	sprintKick += (kick - sprintKick) * math.min(1, dt * 6)
 	local camera = workspace.CurrentCamera
-	local want = CameraController.fovOverride or fov
+	local want = CameraController.fovOverride or (fov + sprintKick)
 	if camera and math.abs(camera.FieldOfView - want) > 0.05 then
 		camera.FieldOfView = want
+	end
+end
+
+-- After the camera scripts place the camera: lean a little into sideways movement.
+local function rollStep(dt: number)
+	local camera = workspace.CurrentCamera
+	local character = State.character()
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not camera or not humanoid then
+		return
+	end
+	local want = 0
+	if wantBob and wantFirstPerson() and humanoid.FloorMaterial ~= Enum.Material.Air then
+		want = -humanoid.MoveDirection:Dot(camera.CFrame.RightVector) * 1.1
+	end
+	roll += (want - roll) * math.min(1, dt * 8)
+	if math.abs(roll) > 0.01 then
+		camera.CFrame *= CFrame.Angles(0, 0, math.rad(roll))
 	end
 end
 
@@ -106,6 +168,7 @@ function CameraController:Start()
 		task.defer(apply)
 	end)
 	RunService.RenderStepped:Connect(step)
+	RunService:BindToRenderStep("CameraRoll", Enum.RenderPriority.Camera.Value + 1, rollStep)
 end
 
 return CameraController
