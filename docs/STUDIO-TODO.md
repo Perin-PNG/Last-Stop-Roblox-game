@@ -109,8 +109,9 @@ device. Tick them off as you go. Newest milestone at the bottom.
 
 Open the debug panel (F8 in Studio) for the two new test buttons.
 
-- [ ] **Recovery bay.** Debug panel > "Knock me down (test the bay)". A friend (or you, in
-      a two-player test) carries you to the bay; you should recover there.
+- [ ] **Recovery bay.** On the bus, Debug panel > "Knock me down (test the bay)". Crawl onto
+      the blue bay by the middle door (or press its prompt); a timer should count down and
+      you get up. In a two-player test, also try being carried there.
 - [ ] **The Driver throws you off.** Debug panel > "Driver throws me off next stop". At the
       next stop the Driver stands up, walks down the aisle, lifts you by the collar,
       carries you to the nearer door and throws you out. You go limp (ragdoll), the camera
