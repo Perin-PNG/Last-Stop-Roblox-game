@@ -1149,6 +1149,11 @@ local function hayBale(parent: Instance, at: Vector3, rng: Seed.Rng)
 	)
 end
 
+RoadBuilder.tree = tree
+RoadBuilder.pine = pine
+RoadBuilder.bush = bush
+RoadBuilder.rock = rock
+
 -- Scenery beside the road: trees, houses, fields, fences and power lines. Themes follow the tier.
 function RoadBuilder.scenery(parent: Instance, points: { CFrame }, rng: Seed.Rng, theme: string, sides: { number }?)
 	local useSides: { number } = sides or { -1, 1 }
